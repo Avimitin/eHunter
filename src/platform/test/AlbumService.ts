@@ -62,7 +62,7 @@ export class TestAlbumService implements AlbumService {
         return 'id'
     }
     getIntroUrl(): string {
-        return '/g/id/test/'
+        return '/?ehunterMode=eh-gallery'
     }
     getPageCount(): number {
         return this.pageCount

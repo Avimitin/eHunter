@@ -3,6 +3,7 @@ import TestApp from '../core/TestApp.vue'
 import LoadingView from '../core/components/LoadingView.vue'
 import EhListApp from '../core/components/browse/EhListApp.vue'
 import EhGalleryApp from '../core/components/browse/EhGalleryApp.vue'
+import EhMyTagsApp from '../core/components/browse/EhMyTagsApp.vue'
 import '../core/style/_normalize.scss'
 import { NameAlbumService } from '../core/service/AlbumService'
 import { detectPlatform } from './platform/detector'
@@ -13,8 +14,9 @@ import PlatformService from './platform/base/service/PlatformService.js'
 import { Platform, type InitializationError } from './platform/types'
 import { isValidEhListDom, parseEhListPage } from './platform/eh/parser/ListPageParser'
 import { parseEhGalleryDetailPage } from './platform/eh/parser/GalleryDetailParser'
-import { getMockEhGalleryData, getMockEhListData } from './platform/test/mockEhBrowseData'
-import type { EhGalleryDetailData, EhListPageData } from '../core/model/ehBrowse'
+import { parseMyTagsPage } from './platform/eh/parser/MyTagsParser'
+import { getMockEhGalleryData, getMockEhListData, getMockEhMyTagsData } from './platform/test/mockEhBrowseData'
+import type { EhGalleryDetailData, EhListPageData, EhMyTagsPageData } from '../core/model/ehBrowse'
 import { initMojaveTheme } from '../core/store/mojaveTheme'
 
 /// <reference types="vite-svg-loader" />
@@ -36,7 +38,6 @@ type WindowWithEHunterBridge = Window & {
 
 const EHUNTER_READER_STATUS_KEY = 'ehunter:reader:open'
 const EHUNTER_BROWSE_STATUS_KEY = 'ehunter:browse:open'
-const EHUNTER_SWITCH_ID = 'ehunter-switch'
 const EHUNTER_RESTORE_PILL_ID = 'ehunter-restore-pill'
 const EHUNTER_CONTAINER_ID = 'ehunter-app'
 const EHUNTER_HOST_LOCK_STYLE_ID = 'ehunter-host-viewport-lock'
@@ -47,10 +48,11 @@ const EHUNTER_OPEN_EASING = 'cubic-bezier(0.22, 1, 0.36, 1)'
 const EHUNTER_CLOSE_EASING = 'cubic-bezier(0.55, 0.08, 0.68, 0.53)'
 const EHUNTER_HOST_OPEN_CLASS = 'ehunter-reader-open'
 
-const activeStatusKey =
-  pageMode === 'eh-list' || pageMode === 'eh-gallery'
-    ? EHUNTER_BROWSE_STATUS_KEY
-    : EHUNTER_READER_STATUS_KEY
+const activeStatusKey = EHUNTER_BROWSE_STATUS_KEY
+
+if (typeof PlatformService.storageRemove === 'function') {
+  PlatformService.storageRemove(EHUNTER_READER_STATUS_KEY)
+}
 
 function isMobileLike(): boolean {
   const minWidth = Math.min(
@@ -82,61 +84,6 @@ function readEHunterStatus(): boolean {
 
 function writeEHunterStatus(open: boolean): void {
   PlatformService.storageSet(activeStatusKey, open)
-}
-
-function createEhunterSwitch(onOpen: () => void): void {
-  const existing = document.getElementById(EHUNTER_SWITCH_ID)
-  if (existing) {
-    existing.remove()
-  }
-
-  const updateSwitchPosition = (): void => {
-    container.style.right = isMobileLike() ? '12px' : '80px'
-  }
-
-  const container = document.createElement('div')
-  container.style.display = 'flex'
-  container.style.flexDirection = 'column'
-  container.style.justifyContent = 'center'
-  container.style.alignItems = 'center'
-  container.style.position = 'fixed'
-  container.style.width = '44px'
-  container.style.padding = '0 12px 12px'
-  container.style.boxSizing = 'border-box'
-  container.style.top = '-150px'
-  container.style.zIndex = '2147483646'
-  container.style.cursor = 'pointer'
-  container.style.touchAction = 'manipulation'
-  container.style.setProperty('-webkit-tap-highlight-color', 'transparent')
-  container.style.transition = 'all 0.2s cubic-bezier(.46,-0.23,.37,2.38)'
-  updateSwitchPosition()
-  window.addEventListener('resize', updateSwitchPosition)
-  container.setAttribute('title', 'open eHunter')
-  container.setAttribute('id', EHUNTER_SWITCH_ID)
-  container.addEventListener('click', () => {
-    container.style.top = '-50px'
-    window.setTimeout(() => {
-      container.style.top = '-150px'
-    }, 2000)
-    onOpen()
-  })
-
-  const line = document.createElement('span')
-  line.style.width = '2px'
-  line.style.height = '200px'
-  line.style.background = '#8c8c8c'
-  line.style.boxShadow = '0 1px 4px rgba(0,0,0,.25)'
-  container.appendChild(line)
-
-  const ring = document.createElement('span')
-  ring.style.border = '2px solid #8c8c8c'
-  ring.style.borderRadius = '50%'
-  ring.style.width = '15px'
-  ring.style.height = '15px'
-  ring.style.boxShadow = '0 1px 4px rgba(0,0,0,.25)'
-  container.appendChild(ring)
-
-  document.body.appendChild(container)
 }
 
 function createOrUpdateRestorePill(visible: boolean, onOpen: () => void): void {
@@ -238,6 +185,11 @@ function bootEHunter(): void {
     return
   }
 
+  if (pageMode === 'eh-mytags' && detectionResult.platform === Platform.EH && !isMobileLike()) {
+    console.log('eHunter: Desktop My Tags page skipped per configuration')
+    return
+  }
+
   if (pageMode === 'eh-list' && detectionResult.platform === Platform.EH && !isValidEhListDom(document)) {
     console.log('eHunter: Non-standard EH list DOM detected, applying lightweight responsive style only')
     applyEhOtherResponsiveEnhancement()
@@ -252,6 +204,7 @@ function bootEHunter(): void {
   let viewportAdjusted = false
   let parsedListData: EhListPageData | null = null
   let parsedGalleryData: EhGalleryDetailData | null = null
+  let parsedMyTagsData: EhMyTagsPageData | null = null
 
   const ensureParsedBrowseData = (): void => {
     if (pageMode === 'eh-list' && !parsedListData) {
@@ -264,6 +217,11 @@ function bootEHunter(): void {
         detectionResult.platform === Platform.TEST
           ? getMockEhGalleryData()
           : parseEhGalleryDetailPage(document, window.location.href)
+    } else if (pageMode === 'eh-mytags' && !parsedMyTagsData) {
+      parsedMyTagsData =
+        detectionResult.platform === Platform.TEST
+          ? getMockEhMyTagsData()
+          : parseMyTagsPage(document, window.location.href)
     }
   }
 
@@ -283,7 +241,7 @@ function bootEHunter(): void {
         margin: 0 !important;
         padding: 0 !important;
       }
-      html.${EHUNTER_HOST_OPEN_CLASS} > body > *:not(#${EHUNTER_CONTAINER_ID}):not(#${EHUNTER_SWITCH_ID}):not(#${EHUNTER_RESTORE_PILL_ID}) {
+      html.${EHUNTER_HOST_OPEN_CLASS} > body > *:not(#${EHUNTER_CONTAINER_ID}):not(#${EHUNTER_RESTORE_PILL_ID}):not([data-ehunter-portal="1"]) {
         display: none !important;
       }
     `
@@ -379,10 +337,10 @@ function bootEHunter(): void {
       container.style.transitionProperty = 'top'
       container.style.transitionDuration = `${EHUNTER_OPEN_DURATION_MS}ms`
       container.style.transitionTimingFunction = EHUNTER_OPEN_EASING
-      container.style.zIndex = '2147483647'
+      container.style.zIndex = '2147483640'
       container.style.left = '0'
 
-      if (pageMode === 'eh-list' || pageMode === 'eh-gallery') {
+      if (pageMode === 'eh-list' || pageMode === 'eh-gallery' || pageMode === 'eh-mytags') {
         container.style.background = 'var(--mj-window-bg, #323232)'
         container.style.overflowY = 'auto'
         container.style.overflowX = 'hidden'
@@ -408,12 +366,22 @@ function bootEHunter(): void {
         toggleEHunterView(false)
       }
 
-      if (pageMode === 'eh-list' || pageMode === 'eh-gallery') {
+      const handleReaderErrorClose = (): void => {
+        const introHref = document.querySelector('.sb a[href*="/g/"], #i5 a[href*="/g/"]')?.getAttribute('href')
+        if (introHref) {
+          window.location.href = new URL(introHref, window.location.href).href
+          return
+        }
+        toggleEHunterView(false)
+      }
+
+      if (pageMode === 'eh-list' || pageMode === 'eh-gallery' || pageMode === 'eh-mytags') {
         const browseApp = createApp({
           setup() {
             return {
               listData: parsedListData,
               galleryData: parsedGalleryData,
+              myTagsData: parsedMyTagsData,
               handleClose
             }
           },
@@ -427,6 +395,12 @@ function bootEHunter(): void {
             if (pageMode === 'eh-gallery' && this.galleryData) {
               return h(EhGalleryApp, {
                 data: this.galleryData,
+                onClose: this.handleClose
+              })
+            }
+            if (pageMode === 'eh-mytags' && this.myTagsData) {
+              return h(EhMyTagsApp, {
+                data: this.myTagsData,
                 onClose: this.handleClose
               })
             }
@@ -469,7 +443,7 @@ function bootEHunter(): void {
             return {
               isLoading,
               error,
-              handleClose
+              handleClose: handleReaderErrorClose
             }
           },
           render() {
@@ -499,9 +473,9 @@ function bootEHunter(): void {
     const container = ensureMounted()
     clearHideTimer()
     document.body.style.overflow = show ? 'hidden' : ''
+    createOrUpdateRestorePill(!show, openEHunter)
 
-    if (pageMode === 'eh-list' || pageMode === 'eh-gallery') {
-      createOrUpdateRestorePill(!show, openEHunter)
+    if (pageMode === 'eh-list' || pageMode === 'eh-gallery' || pageMode === 'eh-mytags') {
       container.style.transitionDuration = '180ms'
       if (show) {
         container.style.visibility = 'visible'
@@ -553,11 +527,11 @@ function bootEHunter(): void {
     toggle: toggleEHunterView
   }
 
-  createEhunterSwitch(openEHunter)
+  document.getElementById('ehunter-switch')?.remove()
 
   if (readEHunterStatus()) {
     openEHunter()
-  } else if (pageMode === 'eh-list' || pageMode === 'eh-gallery') {
+  } else {
     createOrUpdateRestorePill(true, openEHunter)
   }
 }

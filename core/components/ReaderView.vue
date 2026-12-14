@@ -20,7 +20,10 @@
                 <transition name="slow-vertical-fade">
                     <AlbumBookView class="content book-mode" v-if="store.readingMode === 1" />
                 </transition>
-                <MobileReaderBar class="mobile-reader-bar-slot" :visible="computedIsMobileViewport && store.showTopBar" />
+                <MobileReaderBar
+                    class="mobile-reader-bar-slot"
+                    :visible="computedIsMobileViewport && store.showTopBar"
+                    @close-reader="closeReader" />
             </div>
         </template>
     </DockWorkspace>
@@ -95,19 +98,41 @@ function syncFullscreenState() {
 }
 
 function closeReader() {
-    const win = window as Window & {
-        __EHUNTER_UI__?: { close: () => void }
+    const introUrl =
+        storeAction.getAlbumService()?.getIntroUrl() ||
+        document.querySelector('.sb a[href*="/g/"], #i5 a[href*="/g/"]')?.getAttribute('href') ||
+        ''
+
+    if (introUrl) {
+        try {
+            const targetUrl = new URL(introUrl, window.location.href)
+            if (document.referrer && window.history.length > 1) {
+                const refUrl = new URL(document.referrer)
+                const normRef = refUrl.pathname.replace(/\/+$/, '')
+                const normTarget = targetUrl.pathname.replace(/\/+$/, '')
+                if (refUrl.origin === targetUrl.origin && normRef === normTarget) {
+                    window.history.back()
+                    return
+                }
+            }
+            window.location.href = targetUrl.href
+            return
+        } catch {
+            window.location.href = introUrl
+            return
+        }
     }
 
-    if (win.__EHUNTER_UI__) {
-        win.__EHUNTER_UI__.close()
+    if (window.history.length > 1) {
+        window.history.back()
         return
     }
 
-    const container = document.querySelector('#ehunter-app .ehunter-container') as HTMLElement | null
-    if (container) {
-        container.style.top = '-100%'
-        document.body.style.overflow = ''
+    const win = window as Window & {
+        __EHUNTER_UI__?: { close: () => void }
+    }
+    if (win.__EHUNTER_UI__) {
+        win.__EHUNTER_UI__.close()
     }
 }
 
@@ -231,6 +256,7 @@ div {
     }
     > .panel {
         display: flex;
+        flex-direction: row;
         align-items: center;
         justify-content: center;
         position: absolute;

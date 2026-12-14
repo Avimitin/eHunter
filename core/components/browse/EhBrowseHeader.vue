@@ -1,144 +1,143 @@
 <template>
-  <header class="eh-mj-toolbar mj-mat mj-mat--titlebar">
-    <!-- Mojave Traffic Lights + Back + Title Group -->
+  <header v-if="!isMobileHeader" class="eh-mj-toolbar mj-mat mj-mat--titlebar">
     <div class="tb-leading">
-      <div class="mj-traffic" aria-label="Window controls">
+        <div class="mj-traffic" aria-label="Window controls">
+          <button
+            type="button"
+            class="traffic-dot close"
+            :title="i18n.originalUi"
+            :aria-label="i18n.originalUi"
+            @click="$emit('close')"
+          ></button>
+          <span class="traffic-dot min" aria-hidden="true"></span>
+          <span class="traffic-dot zoom" aria-hidden="true"></span>
+        </div>
+
+        <button
+          v-if="showBack"
+          type="button"
+          class="mj-tb-btn"
+          :title="i18n.backToList"
+          @click="handleBack"
+        >
+          <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+            <path fill="currentColor" d="M10.5 13L5.5 8l5-5 1.06 1.06L7.62 8l3.94 3.94z" />
+          </svg>
+          <span class="btn-label">{{ i18n.backToList }}</span>
+        </button>
+
+        <button
+          v-if="mode === 'list'"
+          type="button"
+          class="mj-tb-btn"
+          :aria-pressed="showSidebar"
+          :title="i18n.toggleSidebar"
+          @click="$emit('toggle-sidebar')"
+        >
+          <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+            <path fill="currentColor" d="M2 2.5A1.5 1.5 0 013.5 1h9A1.5 1.5 0 0114 2.5v11a1.5 1.5 0 01-1.5 1.5h-9A1.5 1.5 0 012 13.5v-11zm3.5-.5v12h7a.5.5 0 00.5-.5v-11a.5.5 0 00-.5-.5h-7zM3 2.5v11a.5.5 0 00.5.5H4.5V2H3.5a.5.5 0 00-.5.5z" />
+          </svg>
+        </button>
+
+        <!-- Segmented Control for View Switching (List | Icons) -->
+        <div
+          v-if="mode === 'list' && showViewSwitch"
+          role="radiogroup"
+          aria-label="View mode"
+          class="mj-seg"
+        >
+          <button
+            type="button"
+            role="radio"
+            :aria-checked="viewMode === 'list'"
+            data-eh-view="list"
+            :title="i18n.tableView"
+            @click="$emit('set-view', 'list')"
+          >
+            {{ i18n.tableView }}
+          </button>
+          <button
+            type="button"
+            role="radio"
+            :aria-checked="viewMode === 'grid'"
+            data-eh-view="grid"
+            :title="i18n.iconView"
+            @click="$emit('set-view', 'grid')"
+          >
+            {{ i18n.iconView }}
+          </button>
+        </div>
+
+        <span class="tb-title" :title="titleText">{{ titleText }}</span>
+      </div>
+
+      <div class="tb-trailing">
+        <button
+          v-if="mode === 'list'"
+          type="button"
+          class="mj-tb-btn"
+          :aria-pressed="showFilterBar"
+          data-eh-cat-toggle="1"
+          @click="$emit('toggle-filter-bar')"
+        >
+          <span>{{ i18n.categories }}</span>
+          <span class="cat-badge">{{ enabledCatCount }}/10</span>
+        </button>
+
         <button
           type="button"
-          class="traffic-dot close"
-          :title="i18n.originalUi"
-          :aria-label="i18n.originalUi"
+          class="mj-tb-btn inspector-btn"
+          :aria-pressed="showInspector"
+          @click="$emit('toggle-inspector')"
+        >
+          {{ i18n.toggleInspector }}
+        </button>
+
+        <form
+          v-if="mode === 'list'"
+          role="search"
+          class="mj-search-wrap"
+          @submit.prevent="$emit('submit-search')"
+        >
+          <svg class="search-glass" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+            <path fill="currentColor" d="M11.742 10.344a6.5 6.5 0 10-1.397 1.398h-.001l3.85 3.85a1 1 0 001.415-1.414l-3.85-3.85zm-5.242.656a5 5 0 110-10 5 5 0 010 10z" />
+          </svg>
+          <input
+            ref="searchInputRef"
+            :value="query"
+            type="search"
+            class="mj-field mj-search-input"
+            :placeholder="i18n.searchPlaceholder"
+            aria-label="Search galleries"
+            @input="$emit('update:query', ($event.target as HTMLInputElement).value)"
+          />
+          <button
+            v-if="query"
+            type="button"
+            class="search-clear"
+            :aria-label="i18n.clearBtn"
+            @click="$emit('update:query', '')"
+          >
+            ×
+          </button>
+        </form>
+
+        <button
+          type="button"
+          class="mj-tb-btn"
+          data-eh-original-btn="1"
           @click="$emit('close')"
-        ></button>
-        <span class="traffic-dot min" aria-hidden="true"></span>
-        <span class="traffic-dot zoom" aria-hidden="true"></span>
-      </div>
-
-      <button
-        v-if="showBack"
-        type="button"
-        class="mj-tb-btn"
-        :title="i18n.backToList"
-        @click="handleBack"
-      >
-        <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
-          <path fill="currentColor" d="M10.5 13L5.5 8l5-5 1.06 1.06L7.62 8l3.94 3.94z" />
-        </svg>
-        <span class="btn-label">{{ i18n.backToList }}</span>
-      </button>
-
-      <button
-        v-if="mode === 'list'"
-        type="button"
-        class="mj-tb-btn"
-        :aria-pressed="showSidebar"
-        :title="i18n.toggleSidebar"
-        @click="$emit('toggle-sidebar')"
-      >
-        <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
-          <path fill="currentColor" d="M2 2.5A1.5 1.5 0 013.5 1h9A1.5 1.5 0 0114 2.5v11a1.5 1.5 0 01-1.5 1.5h-9A1.5 1.5 0 012 13.5v-11zm3.5-.5v12h7a.5.5 0 00.5-.5v-11a.5.5 0 00-.5-.5h-7zM3 2.5v11a.5.5 0 00.5.5H4.5V2H3.5a.5.5 0 00-.5.5z" />
-        </svg>
-      </button>
-
-      <!-- Segmented Control for View Switching (List | Icons) -->
-      <div
-        v-if="mode === 'list' && showViewSwitch"
-        role="radiogroup"
-        aria-label="View mode"
-        class="mj-seg"
-      >
-        <button
-          type="button"
-          role="radio"
-          :aria-checked="viewMode === 'list'"
-          data-eh-view="list"
-          :title="i18n.tableView"
-          @click="$emit('set-view', 'list')"
         >
-          {{ i18n.tableView }}
-        </button>
-        <button
-          type="button"
-          role="radio"
-          :aria-checked="viewMode === 'grid'"
-          data-eh-view="grid"
-          :title="i18n.iconView"
-          @click="$emit('set-view', 'grid')"
-        >
-          {{ i18n.iconView }}
+          {{ i18n.originalUi }}
         </button>
       </div>
-
-      <span class="tb-title" :title="titleText">{{ titleText }}</span>
-    </div>
-
-    <!-- Toolbar Right Cluster -->
-    <div class="tb-trailing">
-      <button
-        v-if="mode === 'list'"
-        type="button"
-        class="mj-tb-btn"
-        :aria-pressed="showFilterBar"
-        data-eh-cat-toggle="1"
-        @click="$emit('toggle-filter-bar')"
-      >
-        <span>{{ i18n.categories }}</span>
-        <span class="cat-badge">{{ enabledCatCount }}/10</span>
-      </button>
-
-      <button
-        type="button"
-        class="mj-tb-btn inspector-btn"
-        :aria-pressed="showInspector"
-        @click="$emit('toggle-inspector')"
-      >
-        {{ i18n.toggleInspector }}
-      </button>
-
-      <form
-        v-if="mode === 'list'"
-        role="search"
-        class="mj-search-wrap"
-        @submit.prevent="$emit('submit-search')"
-      >
-        <svg class="search-glass" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
-          <path fill="currentColor" d="M11.742 10.344a6.5 6.5 0 10-1.397 1.398h-.001l3.85 3.85a1 1 0 001.415-1.414l-3.85-3.85zm-5.242.656a5 5 0 110-10 5 5 0 010 10z" />
-        </svg>
-        <input
-          ref="searchInputRef"
-          :value="query"
-          type="search"
-          class="mj-field mj-search-input"
-          :placeholder="i18n.searchPlaceholder"
-          aria-label="Search galleries"
-          @input="$emit('update:query', ($event.target as HTMLInputElement).value)"
-        />
-        <button
-          v-if="query"
-          type="button"
-          class="search-clear"
-          :aria-label="i18n.clearBtn"
-          @click="$emit('update:query', '')"
-        >
-          ×
-        </button>
-      </form>
-
-      <button
-        type="button"
-        class="mj-tb-btn"
-        data-eh-original-btn="1"
-        @click="$emit('close')"
-      >
-        {{ i18n.originalUi }}
-      </button>
-    </div>
   </header>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { i18n } from '../../store/i18n'
+import { isPhoneViewport } from '../../utils/mobileViewport'
 
 const props = withDefaults(
   defineProps<{
@@ -152,6 +151,7 @@ const props = withDefaults(
     showFilterBar?: boolean
     showInspector?: boolean
     enabledCatCount?: number
+    hasActiveFilter?: boolean
     query?: string
   }>(),
   {
@@ -163,6 +163,7 @@ const props = withDefaults(
     showFilterBar: true,
     showInspector: true,
     enabledCatCount: 10,
+    hasActiveFilter: false,
     query: ''
   }
 )
@@ -175,9 +176,15 @@ defineEmits<{
   (e: 'toggle-inspector'): void
   (e: 'submit-search'): void
   (e: 'update:query', val: string): void
+  (e: 'open-mobile-prefs'): void
 }>()
 
 const searchInputRef = ref<HTMLInputElement | null>(null)
+const isMobileHeader = ref(isPhoneViewport())
+
+function syncMobileHeader() {
+  isMobileHeader.value = isPhoneViewport()
+}
 
 function focusSearchField() {
   searchInputRef.value?.focus()
@@ -191,6 +198,18 @@ function handleBack() {
     window.location.href = props.fallbackBackUrl
   }
 }
+
+onMounted(() => {
+  syncMobileHeader()
+  window.requestAnimationFrame(syncMobileHeader)
+  window.addEventListener('resize', syncMobileHeader)
+  window.visualViewport?.addEventListener('resize', syncMobileHeader)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', syncMobileHeader)
+  window.visualViewport?.removeEventListener('resize', syncMobileHeader)
+})
 
 defineExpose({
   focusSearchField
@@ -213,6 +232,10 @@ defineExpose({
   justify-content: space-between;
   gap: 6px 10px;
 
+  @media (max-width: 767px) {
+    display: none;
+  }
+
   > .tb-leading {
     display: flex;
     flex-direction: row;
@@ -227,10 +250,6 @@ defineExpose({
       align-items: center;
       gap: 7px;
       flex-shrink: 0;
-
-      @media (max-width: 639px) {
-        display: none;
-      }
 
       > .traffic-dot {
         width: 12px;
@@ -260,10 +279,6 @@ defineExpose({
       text-overflow: ellipsis;
       white-space: nowrap;
       min-width: 0;
-
-      @media (max-width: 767px) {
-        display: none;
-      }
     }
   }
 
@@ -275,12 +290,8 @@ defineExpose({
     gap: 6px;
     flex: 0 1 auto;
 
-    @media (max-width: 639px) {
-      width: 100%;
-    }
-
     > .inspector-btn {
-      @media (max-width: 859px) {
+      @media (max-width: 979px) {
         display: none;
       }
     }
@@ -293,10 +304,6 @@ defineExpose({
       flex: 1 1 160px;
       min-width: 120px;
       max-width: 240px;
-
-      @media (max-width: 639px) {
-        max-width: none;
-      }
 
       > .search-glass {
         position: absolute;

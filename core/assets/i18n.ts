@@ -1123,5 +1123,155 @@ export default <any>{
       cn: '项',
       en: 'items',
       jp: '項目'
+    },
+    sectionsBtn: {
+      cn: '分区',
+      en: 'Sections',
+      jp: 'セクション'
+    },
+    filtersTitle: {
+      cn: '筛选与搜索',
+      en: 'Filters & Search',
+      jp: 'フィルタと検索'
+    },
+    sortBy: {
+      cn: '本页排序',
+      en: 'Sort Page',
+      jp: '並び替え'
+    },
+    sortDefault: {
+      cn: '默认顺序',
+      en: 'Default',
+      jp: '標準'
+    },
+    quickPeek: {
+      cn: '画廊速览',
+      en: 'Quick Peek',
+      jp: 'クイック表示'
+    },
+    openGallery: {
+      cn: '打开画廊',
+      en: 'Open Gallery',
+      jp: 'ギャラリーを開く'
+    },
+    tabPreviews: {
+      cn: '预览',
+      en: 'Previews',
+      jp: 'プレビュー'
+    },
+    tabInfoTags: {
+      cn: '标签与详情',
+      en: 'Tags & Info',
+      jp: 'タグ・詳細'
+    },
+    tabComments: {
+      cn: '评论',
+      en: 'Comments',
+      jp: 'コメント'
+    },
+    rateBtn: {
+      cn: '评分',
+      en: 'Rate',
+      jp: '評価'
+    },
+    doneBtn: {
+      cn: '完成',
+      en: 'Done',
+      jp: '完了'
+    },
+    exitReader: {
+      cn: '返回',
+      en: 'Back',
+      jp: '戻る'
+    },
+    backToDetail: {
+      cn: '返回画廊详情',
+      en: 'Back to Gallery',
+      jp: 'ギャラリーへ戻る'
+    },
+    allTagsChip: {
+      cn: '全部标签',
+      en: 'All Tags',
+      jp: '全タグ'
+    },
+    prefsAndMenu: {
+      cn: '菜单与外观',
+      en: 'Menu & Appearance',
+      jp: 'メニューと外観'
+    },
+    gridColumns: {
+      cn: '网格列数',
+      en: 'Grid Columns',
+      jp: 'グリッド列数'
+    },
+    previewColumns: {
+      cn: '预览列数',
+      en: 'Preview Columns',
+      jp: 'プレビュー列数'
+    },
+    recentSearches: {
+      cn: '最近搜索',
+      en: 'Recent Searches',
+      jp: '最近の検索'
+    },
+    myTagsTitle: {
+      cn: '我的标签',
+      en: 'My Tags',
+      jp: 'マイタグ'
+    },
+    addTagBtn: {
+      cn: '添加标签',
+      en: 'Add Tag',
+      jp: 'タグ追加'
+    },
+    watchedLabel: {
+      cn: '关注',
+      en: 'Watch',
+      jp: 'ウォッチ'
+    },
+    hiddenLabel: {
+      cn: '隐藏',
+      en: 'Hide',
+      jp: '非表示'
+    },
+    tagWeight: {
+      cn: '权重',
+      en: 'Weight',
+      jp: '重み'
+    },
+    tagColor: {
+      cn: '颜色',
+      en: 'Color',
+      jp: '色'
+    },
+    saveBtn: {
+      cn: '保存',
+      en: 'Save',
+      jp: '保存'
+    },
+    removeFavBtn: {
+      cn: '取消收藏',
+      en: 'Remove Favorite',
+      jp: 'お気に入り解除'
+    },
+    favNotePlaceholder: {
+      cn: '收藏备注（可选）…',
+      en: 'Favorite note (optional)…',
+      jp: 'お気に入りメモ（任意）…'
+    },
+    handednessLabel: {
+      cn: '单手操作',
+      en: 'Handedness',
+      jp: '片手操作'
+    },
+    leftHand: {
+      cn: '左手',
+      en: 'Left Hand',
+      jp: '左手'
+    },
+    rightHand: {
+      cn: '右手',
+      en: 'Right Hand',
+      jp: '右手'
     }
 }

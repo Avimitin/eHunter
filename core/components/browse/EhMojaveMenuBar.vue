@@ -411,6 +411,10 @@ onBeforeUnmount(() => {
     height: 26px;
   }
 
+  @media (max-width: 767px) {
+    display: none;
+  }
+
   > .menubar-list {
     list-style: none;
     margin: 0;

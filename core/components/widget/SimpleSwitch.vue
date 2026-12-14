@@ -32,6 +32,11 @@ function onToggle() {
   margin: auto 6px;
   cursor: pointer;
 
+  @media (pointer: coarse) {
+    min-width: 32px;
+    min-height: 30px;
+  }
+
   > .mj-checkbox-input {
     width: 14px;
     height: 14px;
@@ -40,8 +45,8 @@ function onToggle() {
     cursor: pointer;
 
     @media (pointer: coarse) {
-      width: 16px;
-      height: 16px;
+      width: 18px;
+      height: 18px;
     }
   }
 }

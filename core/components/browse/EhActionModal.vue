@@ -1,38 +1,46 @@
 <template>
   <Teleport to="body">
-    <div v-if="visible" class="eh-action-modal-backdrop" @click.self="close">
-      <div class="eh-action-modal mj-mat mj-mat--sheet" role="dialog" aria-modal="true" :aria-label="title">
-        <div class="modal-header">
-          <span class="modal-title">{{ title }}</span>
-          <a
-            v-if="url"
-            :href="url"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="mj-btn"
-          >
-            {{ i18n.openInNewTab }}
-          </a>
-        </div>
+    <div
+      v-if="visible"
+      data-ehunter-portal="1"
+      :class="['mj-root', 'eh-action-modal-portal', { 'is-inactive': !mojaveState.isWindowActive }]"
+      :data-theme="mojaveState.appearance === 'auto' ? undefined : mojaveState.appearance"
+      :data-accent="mojaveState.accent"
+    >
+      <div class="eh-action-modal-backdrop" @click.self="close">
+        <div class="eh-action-modal mj-mat mj-mat--sheet" role="dialog" aria-modal="true" :aria-label="title">
+          <div class="modal-header">
+            <span class="modal-title">{{ title }}</span>
+            <a
+              v-if="url"
+              :href="url"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="mj-btn"
+            >
+              {{ i18n.openInNewTab }}
+            </a>
+          </div>
 
-        <div class="modal-body">
-          <iframe
-            v-if="url"
-            ref="iframeEl"
-            class="modal-iframe"
-            :src="url"
-            @load="injectResponsiveIframeStyles"
-          ></iframe>
-        </div>
+          <div class="modal-body">
+            <iframe
+              v-if="url"
+              ref="iframeEl"
+              class="modal-iframe"
+              :src="url"
+              @load="injectResponsiveIframeStyles"
+            ></iframe>
+          </div>
 
-        <div class="modal-footer">
-          <button
-            type="button"
-            class="mj-btn mj-btn--default modal-close-btn"
-            @click="close"
-          >
-            Done
-          </button>
+          <div class="modal-footer">
+            <button
+              type="button"
+              class="mj-btn mj-btn--default modal-close-btn"
+              @click="close"
+            >
+              {{ i18n.doneBtn }}
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -42,6 +50,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { i18n } from '../../store/i18n'
+import { mojaveState } from '../../store/mojaveTheme'
 
 defineProps<{
   visible: boolean
@@ -91,6 +100,15 @@ function injectResponsiveIframeStyles() {
           max-width: 100% !important;
           box-sizing: border-box !important;
         }
+        button, input[type="submit"], input[type="button"], select {
+          min-height: 36px !important;
+          font-size: 15px !important;
+          padding: 4px 10px !important;
+        }
+        input[type="text"], input[type="number"], input[type="search"], textarea {
+          min-height: 34px !important;
+          font-size: 16px !important;
+        }
       `
       doc.head?.appendChild(style)
     }
@@ -115,6 +133,17 @@ onBeforeUnmount(() => {
 </script>
 
 <style lang="scss" scoped>
+.eh-action-modal-portal {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  background: transparent;
+  min-height: 0;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+}
+
 .eh-action-modal-backdrop {
   position: fixed;
   inset: 0;
@@ -195,6 +224,52 @@ onBeforeUnmount(() => {
   to {
     transform: none;
     opacity: 1;
+  }
+}
+
+@keyframes mj-sheet-rise {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@media (max-width: 767px) {
+  .eh-action-modal-backdrop {
+    padding: 0;
+    justify-content: flex-end;
+
+    > .eh-action-modal {
+      max-width: none;
+      height: min(86dvh, 660px);
+      border-top: 0.5px solid var(--mj-separator);
+      border-bottom: 0;
+      border-radius: 10px 10px 0 0;
+      animation: mj-sheet-rise var(--mj-dur) var(--mj-ease);
+
+      > .modal-header {
+        padding: 10px 12px;
+
+        > .mj-btn {
+          height: 34px;
+        }
+      }
+
+      > .modal-footer {
+        padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+
+        > .modal-close-btn {
+          flex: 1;
+          height: 38px;
+          font-size: 13.5px;
+          font-weight: 600;
+        }
+      }
+    }
   }
 }
 </style>

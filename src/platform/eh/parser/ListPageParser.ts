@@ -8,9 +8,31 @@ import type {
   EhToplistBoard,
   EhToplistEntry
 } from '../../../../core/model/ehBrowse'
+import { readCachedFavFolderNames, writeCachedFavFolderNames } from '../../../../core/utils/favFolderCache'
 
 export function isValidEhListDom(doc: Document): boolean {
-  return Boolean(doc.querySelector('.itg, #searchbox, .searchnav, div.tdo, p.ip'))
+  return Boolean(
+    doc.querySelector('.itg, #searchbox, .searchnav, div.tdo, p.ip, p.iw, .nosel, #favform, form[action*="favorites.php"], div.ido')
+  )
+}
+
+function detectSectionType(pathname: string): EhListPageData['sectionType'] {
+  if (/^\/watched\/?$/i.test(pathname)) {
+    return 'watched'
+  }
+  if (/^\/popular\/?$/i.test(pathname)) {
+    return 'popular'
+  }
+  if (/^\/favorites\.php$/i.test(pathname)) {
+    return 'favorites'
+  }
+  if (/^\/toplist\.php$/i.test(pathname)) {
+    return 'toplist'
+  }
+  if (pathname === '/' || pathname === '') {
+    return 'home'
+  }
+  return 'other'
 }
 
 function getSiteOrigin(doc: Document, locationHref: string): string {
@@ -134,12 +156,18 @@ function parsePageCountFromElements(container: Element): { count: number; text: 
   return { count: 0, text: '' }
 }
 
-function parseTagsFromCard(cardEl: Element, origin: string): {
+function parseTagsFromCard(
+  cardEl: Element,
+  origin: string,
+  isWatchedOnlyTagLayout: boolean
+): {
   tags: EhGalleryTag[]
+  watchedTags: EhGalleryTag[]
   language?: string
   isTranslated: boolean
 } {
   const tags: EhGalleryTag[] = []
+  const watchedTags: EhGalleryTag[] = []
   let language: string | undefined
   let isTranslated = false
 
@@ -159,6 +187,9 @@ function parseTagsFromCard(cardEl: Element, origin: string): {
       : node.classList.contains('gtl')
         ? 'gtl'
         : 'gt'
+    const inlineStyle = (node.getAttribute('style') || '').trim()
+    const isWatched =
+      isWatchedOnlyTagLayout || Boolean(inlineStyle && /color|background|border/i.test(inlineStyle))
 
     if (namespace === 'language') {
       if (shortName.toLowerCase() === 'translated') {
@@ -169,19 +200,28 @@ function parseTagsFromCard(cardEl: Element, origin: string): {
     }
 
     const encodedTag = encodeURIComponent(full).replace(/%20/g, '+').replace(/%3A/gi, ':')
-    tags.push({
+    const parsedTag: EhGalleryTag = {
       full,
       label: labelText || shortName,
       namespace,
       url: `${origin}/tag/${encodedTag}`,
-      weightClass
-    })
+      weightClass,
+      isWatched
+    }
+    tags.push(parsedTag)
+    if (isWatched) {
+      watchedTags.push(parsedTag)
+    }
   })
 
-  return { tags, language, isTranslated }
+  return { tags, watchedTags, language, isTranslated }
 }
 
-function parseGalleryItem(el: Element, origin: string): EhGalleryCardItem | null {
+function parseGalleryItem(
+  el: Element,
+  origin: string,
+  isWatchedOnlyTagLayout: boolean
+): EhGalleryCardItem | null {
   const linkEl = el.querySelector('a[href*="/g/"]')
   if (!linkEl) {
     return null
@@ -228,7 +268,7 @@ function parseGalleryItem(el: Element, origin: string): EhGalleryCardItem | null
     ? normalizeUrl(torrentAnchor.getAttribute('href'), origin)
     : undefined
 
-  const { tags, language, isTranslated } = parseTagsFromCard(el, origin)
+  const { tags, watchedTags, language, isTranslated } = parseTagsFromCard(el, origin, isWatchedOnlyTagLayout)
 
   let rankText: string | undefined
   let rankScore: string | undefined
@@ -266,6 +306,7 @@ function parseGalleryItem(el: Element, origin: string): EhGalleryCardItem | null
     favoriteTitle: favTitle || undefined,
     favPopupUrl: `${origin}/gallerypopups.php?gid=${gid}&t=${token}&act=addfav`,
     tags,
+    watchedTags,
     language,
     isTranslated,
     rankText,
@@ -351,10 +392,11 @@ export function parseEhListPage(doc: Document, locationHref: string): EhListPage
   const siteName: 'E-Hentai' | 'ExHentai' = currentUrl.hostname.includes('exhentai') ? 'ExHentai' : 'E-Hentai'
   const params = currentUrl.searchParams
 
+  const sectionType = detectSectionType(currentUrl.pathname)
   const navLinks = parseNavLinks(doc, origin, currentUrl.pathname)
 
-  const form = doc.querySelector('#searchbox form') as HTMLFormElement | null
-  const hasSearchBox = Boolean(form)
+  const form = doc.querySelector('#searchbox form, form[action*="favorites.php"]') as HTMLFormElement | null
+  const hasSearchBox = Boolean(doc.querySelector('#searchbox, form[action*="favorites.php"]'))
   const actionUrl = normalizeUrl(form?.getAttribute('action'), origin) || `${origin}${currentUrl.pathname === '/favorites.php' ? '/favorites.php' : '/'}`
   const domFCats = (doc.querySelector('#f_cats') as HTMLInputElement | null)?.value
   const fCatsNum = parseInt(domFCats ?? params.get('f_cats') ?? '0', 10)
@@ -394,38 +436,68 @@ export function parseEhListPage(doc: Document, locationHref: string): EhListPage
 
   // Favorite folder pills on /favorites.php
   const favFolders: EhFavFolderChip[] = []
-  doc.querySelectorAll('.nosel .fp').forEach((fp) => {
+  const cachedFavNames = readCachedFavFolderNames()
+  const discoveredFavNames: Record<string, string> = {}
+  doc.querySelectorAll('.nosel .fp').forEach((fp, idx) => {
     const onclick = fp.getAttribute('onclick') || ''
-    const hrefMatch = onclick.match(/document\.location='([^']+)'/)
-    const url = hrefMatch ? normalizeUrl(hrefMatch[1], origin) : ''
-    let folderFavCat = 'all'
+    const hrefMatch = onclick.match(/(?:document|window)\.location(?:\.href)?\s*=\s*['"]([^'"]+)['"]/)
+    const anchorHref = fp.querySelector('a[href]')?.getAttribute('href') || ''
+    let url = normalizeUrl(hrefMatch?.[1] || anchorHref, origin)
+    const isAllChip = fp.classList.contains('fps')
+    let folderFavCat = isAllChip ? 'all' : idx < 10 ? String(idx) : 'all'
     if (url) {
       try {
-        folderFavCat = new URL(url).searchParams.get('favcat') || 'all'
+        folderFavCat = new URL(url).searchParams.get('favcat') || (isAllChip ? 'all' : folderFavCat)
       } catch {
         // ignore
       }
+    } else if (isAllChip) {
+      url = `${origin}/favorites.php`
+    } else {
+      url = `${origin}/favorites.php?favcat=${encodeURIComponent(folderFavCat)}`
     }
-    const divs = fp.querySelectorAll('div')
-    const count = divs.length >= 2 ? (divs[0].textContent || '').trim() : ''
-    const label = divs.length >= 3 ? (divs[2].textContent || '').trim() : (fp.textContent || '').trim()
+
+    let count = ''
+    let label = ''
+    if (isAllChip) {
+      label = (fp.textContent || '').replace(/\s+/g, ' ').trim() || 'Show All Favorites'
+    } else {
+      const directDivs = Array.from(fp.children).filter((el) => el.tagName === 'DIV')
+      count = directDivs.length >= 2 ? (directDivs[0].textContent || '').trim() : ''
+      const nameDiv = [...directDivs.slice(1)]
+        .reverse()
+        .find((el) => (el.textContent || '').replace(/\s+/g, ' ').trim().length > 0)
+      label =
+        (nameDiv?.textContent || '').replace(/\s+/g, ' ').trim() ||
+        (fp.querySelector('[title]')?.getAttribute('title') || '').replace(/\s+/g, ' ').trim() ||
+        cachedFavNames[folderFavCat] ||
+        `Favorites ${folderFavCat}`
+      if (/^[0-9]$/.test(folderFavCat) && label) {
+        discoveredFavNames[folderFavCat] = label
+      }
+    }
+
     if (label) {
       favFolders.push({
         favcat: folderFavCat,
         label,
         count,
         active: folderFavCat === favCat,
-        url: url || `${origin}/favorites.php?favcat=${encodeURIComponent(folderFavCat)}`
+        url
       })
     }
   })
+  if (Object.keys(discoveredFavNames).length > 0) {
+    writeCachedFavFolderNames(discoveredFavNames)
+  }
 
   // Parse gallery cards across Compact (gltc), Minimal (gltm), Extended (glte), and Thumbnail (gld)
   const items: EhGalleryCardItem[] = []
   const thumbGrid = doc.querySelector('.itg.gld')
+  const isWatchedOnlyTagLayout = Boolean(doc.querySelector('.itg.gltm, .itg.gld'))
   if (thumbGrid) {
     thumbGrid.querySelectorAll('.gl1t').forEach((cardEl) => {
-      const item = parseGalleryItem(cardEl, origin)
+      const item = parseGalleryItem(cardEl, origin, isWatchedOnlyTagLayout)
       if (item) {
         items.push(item)
       }
@@ -433,7 +505,7 @@ export function parseEhListPage(doc: Document, locationHref: string): EhListPage
   } else {
     const rows = doc.querySelectorAll('table.itg tr')
     rows.forEach((tr) => {
-      const item = parseGalleryItem(tr, origin)
+      const item = parseGalleryItem(tr, origin, isWatchedOnlyTagLayout)
       if (item) {
         items.push(item)
       }
@@ -447,7 +519,7 @@ export function parseEhListPage(doc: Document, locationHref: string): EhListPage
   const heading = /^E-Hentai Galleries:\s*The Free/i.test(rawHeading) ? '' : rawHeading
   const resultEl = doc.querySelector('.searchtext')
   const resultText = (resultEl?.textContent || '').replace(/\s+/g, ' ').trim()
-  const ipEl = doc.querySelector('p.ip')
+  const ipEl = doc.querySelector('p.ip, p.iw')
   const emptyMessage = (ipEl?.textContent || '').replace(/\s+/g, ' ').trim()
 
   const firstEl = doc.querySelector('#ufirst, #dfirst') as HTMLAnchorElement | null
@@ -471,6 +543,7 @@ export function parseEhListPage(doc: Document, locationHref: string): EhListPage
 
   return {
     siteName,
+    sectionType,
     pageTitle: doc.title || siteName,
     heading,
     resultText,

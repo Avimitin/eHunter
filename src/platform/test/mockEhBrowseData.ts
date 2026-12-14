@@ -1,5 +1,5 @@
 import { ThumbMode } from '../../../core/model/model'
-import type { EhGalleryDetailData, EhListPageData } from '../../../core/model/ehBrowse'
+import type { EhGalleryDetailData, EhListPageData, EhMyTagsPageData } from '../../../core/model/ehBrowse'
 
 function makeSvgCoverDataUrl(title: string, hue: number): string {
   const safe = title.replace(/[<>&"']/g, '').slice(0, 18)
@@ -8,17 +8,32 @@ function makeSvgCoverDataUrl(title: string, hue: number): string {
 }
 
 export function getMockEhListData(): EhListPageData {
+  const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : new URLSearchParams()
+  const tab = params.get('tab') || ''
+  const sectionType: EhListPageData['sectionType'] =
+    tab === 'watched' ? 'watched' : tab === 'popular' ? 'popular' : tab === 'fav' ? 'favorites' : 'home'
+
   return {
     siteName: 'E-Hentai',
+    sectionType,
     pageTitle: 'E-Hentai Galleries - Preview Mode',
-    heading: 'E-Hentai Front Page (Mock Preview)',
+    heading:
+      sectionType === 'watched'
+        ? 'Watched'
+        : sectionType === 'popular'
+          ? 'Popular'
+          : sectionType === 'favorites'
+            ? 'Favorites'
+            : 'E-Hentai Front Page (Mock Preview)',
     resultText: 'Found about 132,145 results.',
     emptyMessage: '',
     isTestMode: true,
     navLinks: [
-      { label: 'Front Page', url: '?ehunterMode=eh-list', active: true },
-      { label: 'Popular', url: '?ehunterMode=eh-list&tab=popular', active: false },
-      { label: 'Favorites', url: '?ehunterMode=eh-list&tab=fav', active: false },
+      { label: 'Front Page', url: '?ehunterMode=eh-list', active: sectionType === 'home' },
+      { label: 'Watched', url: '?ehunterMode=eh-list&tab=watched', active: sectionType === 'watched' },
+      { label: 'Popular', url: '?ehunterMode=eh-list&tab=popular', active: sectionType === 'popular' },
+      { label: 'Favorites', url: '?ehunterMode=eh-list&tab=fav', active: sectionType === 'favorites' },
+      { label: 'My Tags', url: '?ehunterMode=eh-mytags', active: false },
       { label: 'Gallery Sample', url: '?ehunterMode=eh-gallery', active: false },
       { label: 'Reader Sample', url: '/', active: false }
     ],
@@ -38,7 +53,15 @@ export function getMockEhListData(): EhListPageData {
       fSft: false,
       favCat: 'all'
     },
-    favFolders: [],
+    favFolders:
+      sectionType === 'favorites'
+        ? [
+            { favcat: 'all', label: 'All Favorites', count: '12', active: true, url: '?ehunterMode=eh-list&tab=fav' },
+            { favcat: '0', label: 'Favorites 0', count: '5', active: false, url: '?ehunterMode=eh-list&tab=fav&favcat=0' },
+            { favcat: '1', label: 'Artbooks', count: '4', active: false, url: '?ehunterMode=eh-list&tab=fav&favcat=1' },
+            { favcat: '2', label: 'To Read', count: '3', active: false, url: '?ehunterMode=eh-list&tab=fav&favcat=2' }
+          ]
+        : [],
     items: [
       {
         gid: '4403849',
@@ -63,10 +86,14 @@ export function getMockEhListData(): EhListPageData {
         favoriteTitle: 'Favorites 0',
         favPopupUrl: '?ehunterMode=eh-gallery',
         tags: [
-          { full: 'artist:shokupan', label: 'shokupan', namespace: 'artist', url: '?ehunterMode=eh-list', weightClass: 'gt' },
+          { full: 'artist:shokupan', label: 'shokupan', namespace: 'artist', url: '?ehunterMode=eh-list', weightClass: 'gt', isWatched: true },
           { full: 'language:japanese', label: 'japanese', namespace: 'language', url: '?ehunterMode=eh-list', weightClass: 'gt' },
-          { full: 'location:beach', label: 'beach', namespace: 'location', url: '?ehunterMode=eh-list', weightClass: 'gt' },
+          { full: 'location:beach', label: 'beach', namespace: 'location', url: '?ehunterMode=eh-list', weightClass: 'gt', isWatched: true },
           { full: 'other:variant set', label: 'variant set', namespace: 'other', url: '?ehunterMode=eh-list', weightClass: 'gtl' }
+        ],
+        watchedTags: [
+          { full: 'artist:shokupan', label: 'shokupan', namespace: 'artist', url: '?ehunterMode=eh-list', weightClass: 'gt', isWatched: true },
+          { full: 'location:beach', label: 'beach', namespace: 'location', url: '?ehunterMode=eh-list', weightClass: 'gt', isWatched: true }
         ],
         language: 'Japanese',
         isTranslated: false
@@ -92,9 +119,12 @@ export function getMockEhListData(): EhListPageData {
         isFavorited: false,
         favPopupUrl: '?ehunterMode=eh-gallery',
         tags: [
-          { full: 'language:english', label: 'english', namespace: 'language', url: '?ehunterMode=eh-list', weightClass: 'gt' },
+          { full: 'language:english', label: 'english', namespace: 'language', url: '?ehunterMode=eh-list', weightClass: 'gt', isWatched: true },
           { full: 'language:translated', label: 'translated', namespace: 'language', url: '?ehunterMode=eh-list', weightClass: 'gt' },
           { full: 'parody:original', label: 'original', namespace: 'parody', url: '?ehunterMode=eh-list', weightClass: 'gt' }
+        ],
+        watchedTags: [
+          { full: 'language:english', label: 'english', namespace: 'language', url: '?ehunterMode=eh-list', weightClass: 'gt', isWatched: true }
         ],
         language: 'English',
         isTranslated: true
@@ -262,6 +292,76 @@ export function getMockEhGalleryData(): EhGalleryDetailData {
         bodyHtml: 'High-resolution webp release.<br>Click <b>Start Reading</b> above to launch the eHunter mobile manga viewer!'
       }
     ],
+    isTestMode: true
+  }
+}
+
+export function getMockEhMyTagsData(): EhMyTagsPageData {
+  return {
+    siteName: 'E-Hentai',
+    pageTitle: 'My Tags - Preview Mode',
+    tagsets: [
+      { value: '1', label: 'Default Tagset', active: true },
+      { value: '2', label: 'Artbooks', active: false }
+    ],
+    currentTagset: '1',
+    tagsetName: 'Default Tagset',
+    tagsetEnabled: true,
+    tagsetColor: '',
+    tags: [
+      {
+        id: '101',
+        name: 'artist:shokupan',
+        namespace: 'artist',
+        shortName: 'shokupan',
+        url: '?ehunterMode=eh-list',
+        watched: true,
+        hidden: false,
+        color: '#3B6BB3',
+        weight: '20'
+      },
+      {
+        id: '102',
+        name: 'language:english',
+        namespace: 'language',
+        shortName: 'english',
+        url: '?ehunterMode=eh-list',
+        watched: true,
+        hidden: false,
+        color: '',
+        weight: '10'
+      },
+      {
+        id: '103',
+        name: 'other:gore',
+        namespace: 'other',
+        shortName: 'gore',
+        url: '?ehunterMode=eh-list',
+        watched: false,
+        hidden: true,
+        color: '#884444',
+        weight: '-50'
+      },
+      {
+        id: '104',
+        name: 'location:beach',
+        namespace: 'location',
+        shortName: 'beach',
+        url: '?ehunterMode=eh-list',
+        watched: true,
+        hidden: false,
+        color: '',
+        weight: '10'
+      }
+    ],
+    navLinks: [
+      { label: 'Front Page', url: '?ehunterMode=eh-list', active: false },
+      { label: 'Watched', url: '?ehunterMode=eh-list&tab=watched', active: false },
+      { label: 'Popular', url: '?ehunterMode=eh-list&tab=popular', active: false },
+      { label: 'Favorites', url: '?ehunterMode=eh-list&tab=fav', active: false },
+      { label: 'My Tags', url: '?ehunterMode=eh-mytags', active: true }
+    ],
+    hasForm: true,
     isTestMode: true
   }
 }

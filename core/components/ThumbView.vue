@@ -1,18 +1,26 @@
 <template>
     <div ref="root" class="thumb-view">
+        <div v-if="fallbackText && (!thumbInfo || !imgLoaded)" class="thumb-bg-label" aria-hidden="true">{{ fallbackText }}</div>
         <div v-if="thumbInfo" class="thumb-stage" :style="stageStyle">
             <div
                 v-if="thumbInfo.mode === ThumbMode.SPIRIT"
                 class="thumb-sprite"
                 :style="spriteStyle"></div>
-            <img v-else class="thumb-image" :src="thumbInfo.src" alt="" draggable="false" />
+            <img
+                v-else
+                class="thumb-image"
+                :src="thumbInfo.src"
+                alt=""
+                draggable="false"
+                @load="imgLoaded = true"
+                @error="imgLoaded = false" />
         </div>
         <div v-else-if="fallbackText" class="thumb-fallback">{{ fallbackText }}</div>
     </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ThumbMode, type ThumbInfo } from '../model/model'
 
 const defaultThumbWidth = 100
@@ -26,7 +34,15 @@ const props = defineProps<{
 const root = ref<HTMLElement | null>(null)
 const containerWidth = ref(0)
 const containerHeight = ref(0)
+const imgLoaded = ref(false)
 let resizeObserver: ResizeObserver | null = null
+
+watch(
+    () => props.thumbInfo?.src,
+    () => {
+        imgLoaded.value = false
+    }
+)
 
 const thumbWidth = computed(() => {
     const width = props.thumbInfo?.width || 0
@@ -93,6 +109,7 @@ onBeforeUnmount(() => {
 
 <style lang="scss" scoped>
 .thumb-view {
+    position: relative;
     width: 100%;
     height: 100%;
     min-width: 0;
@@ -103,7 +120,23 @@ onBeforeUnmount(() => {
     align-items: center;
     justify-content: center;
 
+    > .thumb-bg-label {
+        position: absolute;
+        inset: 0;
+        z-index: 0;
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        justify-content: center;
+        font: 600 13px/1 var(--mj-font-mono, monospace);
+        color: var(--mj-label-3, rgba(255, 255, 255, 0.28));
+        pointer-events: none;
+        user-select: none;
+    }
+
     > .thumb-stage {
+        position: relative;
+        z-index: 1;
         flex-shrink: 0;
         transform-origin: center center;
         display: flex;
@@ -124,6 +157,8 @@ onBeforeUnmount(() => {
     }
 
     > .thumb-fallback {
+        position: relative;
+        z-index: 1;
         width: 100%;
         height: 100%;
         display: flex;

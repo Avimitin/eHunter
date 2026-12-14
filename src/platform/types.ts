@@ -16,7 +16,7 @@ export enum Platform {
   TEST = 'TEST'
 }
 
-export type PageMode = 'reader' | 'eh-gallery' | 'eh-list' | 'eh-other' | null
+export type PageMode = 'reader' | 'eh-gallery' | 'eh-list' | 'eh-mytags' | 'eh-other' | null
 
 /**
  * Platform detection result

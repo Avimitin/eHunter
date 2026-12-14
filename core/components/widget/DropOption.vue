@@ -108,6 +108,12 @@ div {
         display: flex;
         flex-direction: row;
         align-items: center;
+
+        @media (pointer: coarse) {
+            height: 30px;
+            padding: 0 10px;
+            font-size: 12.5px;
+        }
     }
 
     >.icon-drop-down {
@@ -136,7 +142,9 @@ div {
         align-items: center;
 
         @media (pointer: coarse) {
-            min-height: 32px;
+            min-height: 36px;
+            padding: 6px 14px;
+            font-size: 13px;
         }
 
         &.selected {

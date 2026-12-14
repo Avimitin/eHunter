@@ -99,7 +99,7 @@ export default {
         } catch (e) {
         }
 
-        if (typeof GM_info !== 'undefined' && GM_info.version && typeof GM_xmlhttpRequest === 'function') {
+        if (!isSameOrigin && typeof GM_info !== 'undefined' && GM_info.version && typeof GM_xmlhttpRequest === 'function') {
             return new Promise((resolve, reject) => {
                 GM_xmlhttpRequest({
                     method,
@@ -137,6 +137,6 @@ export default {
             });
         }
 
-        return window.fetch(url, option);
+        return window.fetch(url, { credentials: 'include', ...(option || {}) });
     }
 };

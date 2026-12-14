@@ -41,6 +41,7 @@ export interface EhGalleryTag {
   namespace?: string
   url: string
   weightClass: 'gt' | 'gtl' | 'gtw'
+  isWatched?: boolean
 }
 
 export interface EhGalleryCardItem {
@@ -67,6 +68,7 @@ export interface EhGalleryCardItem {
   favoriteTitle?: string
   favPopupUrl: string
   tags: EhGalleryTag[]
+  watchedTags?: EhGalleryTag[]
   language?: string
   isTranslated?: boolean
   rankText?: string
@@ -111,6 +113,7 @@ export interface EhListSearchState {
 
 export interface EhListPageData {
   siteName: 'E-Hentai' | 'ExHentai'
+  sectionType?: 'home' | 'watched' | 'popular' | 'favorites' | 'toplist' | 'other'
   pageTitle: string
   heading: string
   resultText: string
@@ -202,5 +205,39 @@ export interface EhGalleryDetailData {
   thumbs: EhGalleryPreviewThumb[]
   thumbPages: EhPaginationLink[]
   comments: EhGalleryComment[]
+  isTestMode?: boolean
+}
+
+export interface EhMyTagSetOption {
+  value: string
+  label: string
+  active: boolean
+}
+
+export interface EhMyTagItem {
+  id: string
+  name: string
+  namespace?: string
+  shortName: string
+  url: string
+  watched: boolean
+  hidden: boolean
+  color: string
+  weight: string
+}
+
+export interface EhMyTagsPageData {
+  siteName: 'E-Hentai' | 'ExHentai'
+  pageTitle: string
+  tagsets: EhMyTagSetOption[]
+  currentTagset: string
+  tagsetName: string
+  tagsetEnabled: boolean
+  tagsetColor: string
+  tags: EhMyTagItem[]
+  navLinks: EhNavLink[]
+  hasForm: boolean
+  apiUid?: string
+  apiKey?: string
   isTestMode?: boolean
 }

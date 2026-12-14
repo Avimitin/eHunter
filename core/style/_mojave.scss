@@ -5,10 +5,13 @@
   --mj-red: #FF453A;
   --mj-orange: #FF9F0A;
   --mj-yellow: #FFD60A;
+  --mj-star-yellow: rgba(208, 178, 92, 0.80);
   --mj-green: #32D74B;
   --mj-gray: #98989D;
   --mj-brown: #AC8E68;
 
+  --mj-accent: #8C8C8C;
+  --mj-tag-accent-dot: var(--mj-blue);
   --mj-accent-pressed: color-mix(in srgb, var(--mj-accent) 80%, white);
   --mj-selection-bg: color-mix(in srgb, var(--mj-accent) 85%, black);
   --mj-selection-inactive: #464646;
@@ -18,6 +21,7 @@
 
   --mj-label: rgba(255, 255, 255, 0.85);
   --mj-label-2: rgba(255, 255, 255, 0.55);
+  --mj-tag-prominent: #FFFFFF;
   --mj-label-3: rgba(255, 255, 255, 0.25);
   --mj-label-4: rgba(255, 255, 255, 0.10);
   --mj-label-disabled: rgba(255, 255, 255, 0.25);
@@ -80,12 +84,14 @@
   --mj-red: #FF3B30;
   --mj-orange: #FF9500;
   --mj-yellow: #FFCC00;
+  --mj-star-yellow: #9E8234;
   --mj-green: #28CD41;
   --mj-gray: #8E8E93;
   --mj-brown: #A2845E;
 
   /* Accent family (defaults to subdued Graphite when data-accent="graphite") */
   --mj-accent: #8C8C8C;
+  --mj-tag-accent-dot: var(--mj-blue);
   --mj-accent-pressed: color-mix(in srgb, var(--mj-accent) 82%, black);
   --mj-accent-fg: #FFFFFF;
   --mj-selection-bg: #6E6E73;
@@ -97,6 +103,7 @@
   /* Label hierarchy */
   --mj-label: rgba(0, 0, 0, 0.85);
   --mj-label-2: rgba(0, 0, 0, 0.52);
+  --mj-tag-prominent: rgba(0, 0, 0, 0.92);
   --mj-label-3: rgba(0, 0, 0, 0.28);
   --mj-label-4: rgba(0, 0, 0, 0.10);
   --mj-label-disabled: rgba(0, 0, 0, 0.25);
@@ -198,6 +205,7 @@
 /* Eight Mojave user accents (HIG: visual-design/color) */
 [data-accent="graphite"] {
   --mj-accent: #8C8C8C;
+  --mj-tag-accent-dot: var(--mj-blue);
   --mj-selection-bg: #6E6E73;
   --mj-tint-strength: 0;
   --mj-tint: transparent;
@@ -205,37 +213,44 @@
 }
 [data-accent="blue"] {
   --mj-accent: var(--mj-blue);
+  --mj-tag-accent-dot: var(--mj-accent);
   --mj-selection-bg: color-mix(in srgb, var(--mj-blue) 88%, black);
   --mj-link: color-mix(in srgb, var(--mj-blue) 90%, black);
 }
 [data-accent="purple"] {
   --mj-accent: var(--mj-purple);
+  --mj-tag-accent-dot: var(--mj-accent);
   --mj-selection-bg: color-mix(in srgb, var(--mj-purple) 88%, black);
   --mj-link: color-mix(in srgb, var(--mj-purple) 90%, black);
 }
 [data-accent="pink"] {
   --mj-accent: var(--mj-pink);
+  --mj-tag-accent-dot: var(--mj-accent);
   --mj-selection-bg: color-mix(in srgb, var(--mj-pink) 88%, black);
   --mj-link: color-mix(in srgb, var(--mj-pink) 90%, black);
 }
 [data-accent="red"] {
   --mj-accent: var(--mj-red);
+  --mj-tag-accent-dot: var(--mj-accent);
   --mj-selection-bg: color-mix(in srgb, var(--mj-red) 88%, black);
   --mj-link: color-mix(in srgb, var(--mj-red) 90%, black);
 }
 [data-accent="orange"] {
   --mj-accent: var(--mj-orange);
+  --mj-tag-accent-dot: var(--mj-accent);
   --mj-selection-bg: color-mix(in srgb, var(--mj-orange) 86%, black);
   --mj-link: color-mix(in srgb, var(--mj-orange) 86%, black);
 }
 [data-accent="yellow"] {
   --mj-accent: var(--mj-yellow);
+  --mj-tag-accent-dot: var(--mj-accent);
   --mj-accent-fg: rgba(0, 0, 0, 0.85);
   --mj-selection-bg: #B58900;
   --mj-link: #B58900;
 }
 [data-accent="green"] {
   --mj-accent: var(--mj-green);
+  --mj-tag-accent-dot: var(--mj-accent);
   --mj-selection-bg: color-mix(in srgb, var(--mj-green) 80%, black);
   --mj-link: color-mix(in srgb, var(--mj-green) 80%, black);
 }

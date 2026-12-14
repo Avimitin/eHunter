@@ -1,5 +1,5 @@
 <template>
-    <nav class="top-bar">
+    <nav :class="['top-bar', { 'is-mobile-hud': computedIsMobileViewport }]">
         <div class="float-content" :class="{ compact: !store.showTopBar }">
             <div class="more-button-wrapper">
                 <CircleIconButton class="button tips tips-left tips-down" icon-type="more"
@@ -14,10 +14,20 @@
             <CircleIconButton class="button tips tips-left tips-down" icon-type="menu"
                 :title-content="i18n.toggleTopBar" :rotate="store.showTopBar" @click="storeAction.toggleShowTopBar()" size="normal"/>
             <CircleIconButton class="button tips tips-left tips-down" icon-type="close"
-                :title-content="i18n.closeEHunter" @click="closeEHunter" size="normal"/>
+                :title-content="i18n.backToDetail" @click="closeEHunter" size="normal"/>
         </div>
         <div :class="['top-bar-strip', { hide: !store.showTopBar }]">
-            <div class="inner-content">
+            <div v-if="computedIsMobileViewport" class="mobile-hud-header">
+                <button
+                    type="button"
+                    class="mj-tb-btn mobile-exit-btn"
+                    :title="i18n.backToDetail"
+                    @click="closeEHunter">
+                    ‹ {{ i18n.exitReader }}
+                </button>
+                <span class="mobile-album-title" :title="store.albumTitle">{{ store.albumTitle || 'eHunter' }}</span>
+            </div>
+            <div v-else class="inner-content">
                 <div class="item" v-for="field in topBarFields" :key="field.id"
                     :class="{ 'less-margin': field.id === 'lang' }">
                     <span
@@ -62,7 +72,7 @@ import SimpleSwitch from './widget/SimpleSwitch.vue'
 import CircleIconButton from './widget/CircleIconButton.vue'
 import MoreMenuPopover from './widget/MoreMenuPopover.vue'
 import { i18n } from '../store/i18n'
-import { store, storeAction, computedVisibleQuickSettingIds, settingFieldMap } from '../store/app'
+import { store, storeAction, computedVisibleQuickSettingIds, computedIsMobileViewport, settingFieldMap } from '../store/app'
 import MoreSettingsDialog from './MoreSettingsDialog.vue'
 import DownloadConfirmDialog from './dialog/DownloadConfirmDialog.vue'
 import { computed, ref } from 'vue'
@@ -112,6 +122,7 @@ function closeEHunter() {
 
 div {
     display: flex;
+    flex-direction: row;
 }
 
 .top-bar {
@@ -167,6 +178,36 @@ div {
             transform: translateY(-105%);
             opacity: 0;
             pointer-events: none;
+        }
+
+        >.mobile-hud-header {
+            flex: 1;
+            min-width: 0;
+            height: 100%;
+            padding-left: calc(8px + var(--ehunter-safe-left, 0px));
+            padding-right: 6px;
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            gap: 8px;
+
+            > .mobile-exit-btn {
+                height: 30px;
+                padding: 0 9px;
+                flex-shrink: 0;
+                font-size: 12px;
+                font-weight: 500;
+            }
+
+            > .mobile-album-title {
+                flex: 1;
+                min-width: 0;
+                font: 600 12.5px/1.2 var(--mj-font);
+                color: var(--mj-label);
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
         }
 
         >.inner-content {
@@ -225,6 +266,23 @@ div {
             width: calc(122px + var(--ehunter-safe-right, 0px));
             height: 100%;
             flex-shrink: 0;
+        }
+    }
+
+    &.is-mobile-hud {
+        height: 0;
+        overflow: visible;
+
+        >.float-content {
+            transform: translateY(-130%);
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        >.top-bar-strip {
+            transform: translateY(-130%);
+            opacity: 0;
+            pointer-events: none;
         }
     }
 }

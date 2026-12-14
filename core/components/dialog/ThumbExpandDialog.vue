@@ -153,10 +153,7 @@ function onSelectPage(pageNumber: number) {
     position: fixed;
     inset: 0;
     z-index: 10024;
-    background:
-        radial-gradient(1400px 800px at 15% 10%, rgba(99, 152, 255, 0.18), rgba(99, 152, 255, 0) 60%),
-        radial-gradient(1200px 700px at 88% 92%, rgba(82, 205, 186, 0.15), rgba(82, 205, 186, 0) 58%),
-        $thumb_expand_modal_overlay_bg;
+    background: var(--mj-scrim, rgba(0, 0, 0, 0.42));
     backdrop-filter: blur(8px);
     display: flex;
     flex-direction: row;
@@ -366,6 +363,12 @@ function onSelectPage(pageNumber: number) {
 
             > .modal-header {
                 padding: 10px calc(12px + var(--ehunter-safe-right, 0px)) 10px calc(14px + var(--ehunter-safe-left, 0px));
+
+                > .close-btn {
+                    width: 32px;
+                    height: 32px;
+                    font-size: 18px;
+                }
             }
 
             > .grid-wrap {

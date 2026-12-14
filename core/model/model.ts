@@ -7,6 +7,7 @@ export interface ImgPageInfo {
     thumbHeight?: number,
     thumbWidth?: number,
     thumbStyle?: string,
+    thumbImgSrc?: string,
     preciseHeightOfWidth?: number
 }
 

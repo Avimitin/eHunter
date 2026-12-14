@@ -10,7 +10,7 @@
     @touchmove="onTouchMove"
     @touchend="handleTouchEnd"
     @touchcancel="onTouchCancel">
-    <div class="layer preview-layer">
+    <div v-show="curLoadStatus !== ImgLoadStatus.Loaded" class="layer preview-layer">
         <ThumbView class="preview-thumb" :thumb-info="store.thumbInfos[index]" />
     </div>
     <div class="layer loading-layer">
@@ -440,6 +440,7 @@ function onClickBg(e: MouseEvent) {
 div,
 span {
     display: flex;
+    flex-direction: row;
 }
 
 .page-view {

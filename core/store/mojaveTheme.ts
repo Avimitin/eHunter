@@ -2,6 +2,7 @@ import { reactive, ref } from 'vue'
 import PlatformService from '../../src/platform/base/service/PlatformService.js'
 
 export type MojaveAppearance = 'auto' | 'light' | 'dark'
+export type MojaveHandedness = 'left' | 'right'
 export type MojaveAccent =
   | 'graphite'
   | 'blue'
@@ -25,6 +26,7 @@ export const MOJAVE_ACCENTS: MojaveAccent[] = [
 
 const THEME_STORAGE_KEY = 'ehunter:mojave:theme'
 const ACCENT_STORAGE_KEY = 'ehunter:mojave:accent'
+const HANDEDNESS_STORAGE_KEY = 'ehunter:mojave:handedness'
 
 function readStoredAppearance(): MojaveAppearance {
   const val = PlatformService.storageGet(THEME_STORAGE_KEY, 'auto')
@@ -42,9 +44,15 @@ function readStoredAccent(): MojaveAccent {
   return 'graphite'
 }
 
+function readStoredHandedness(): MojaveHandedness {
+  const val = PlatformService.storageGet(HANDEDNESS_STORAGE_KEY, 'right')
+  return val === 'left' ? 'left' : 'right'
+}
+
 export const mojaveState = reactive({
   appearance: readStoredAppearance() as MojaveAppearance,
   accent: readStoredAccent() as MojaveAccent,
+  handedness: readStoredHandedness() as MojaveHandedness,
   isWindowActive: typeof document !== 'undefined' ? document.hasFocus() : true
 })
 
@@ -64,6 +72,7 @@ function applyMojaveAttributes(): void {
       el.setAttribute('data-theme', mojaveState.appearance)
     }
     el.setAttribute('data-accent', mojaveState.accent)
+    el.setAttribute('data-hand', mojaveState.handedness)
   }
 }
 
@@ -76,6 +85,12 @@ export function setMojaveAppearance(appearance: MojaveAppearance): void {
 export function setMojaveAccent(accent: MojaveAccent): void {
   mojaveState.accent = accent
   PlatformService.storageSet(ACCENT_STORAGE_KEY, accent)
+  applyMojaveAttributes()
+}
+
+export function setMojaveHandedness(hand: MojaveHandedness): void {
+  mojaveState.handedness = hand
+  PlatformService.storageSet(HANDEDNESS_STORAGE_KEY, hand)
   applyMojaveAttributes()
 }
 

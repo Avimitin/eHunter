@@ -267,8 +267,7 @@ function selectSpreadIndex(spreadIndex: number) {
 const isForwardMove = computed(() => store.flipDirection === 0)
 const moveContentLeft = computed(() => {
     const ltr = store.bookDirection === 1
-    const forward = store.isReverseFlip ? !isForwardMove.value : isForwardMove.value
-    return ltr ? forward : !forward
+    return ltr ? isForwardMove.value : !isForwardMove.value
 })
 
 const bookTransitionName = computed(() => {
@@ -278,7 +277,7 @@ const bookTransitionName = computed(() => {
     if (store.pageTurnAnimationMode === 'slide') {
         return moveContentLeft.value ? 'screen-slide-left' : 'screen-slide-right'
     }
-    return store.flipDirection == 0 ? 'screen-flip' : 'screen-flip-reverse'
+    return moveContentLeft.value ? 'screen-flip' : 'screen-flip-reverse'
 })
 
 function onClickBg(e: MouseEvent) {
@@ -542,8 +541,12 @@ function onClickBg(e: MouseEvent) {
 }
 
 // transition styles
-.screen-flip-enter-active,
+.screen-flip-enter-active {
+    transform-origin: right center;
+    transition: transform .36s cubic-bezier(0.22, 0.61, 0.36, 1), opacity .36s ease;
+}
 .screen-flip-leave-active {
+    transform-origin: left center;
     transition: transform .36s cubic-bezier(0.22, 0.61, 0.36, 1), opacity .36s ease;
 }
 .screen-flip-enter-from {
@@ -566,8 +569,12 @@ function onClickBg(e: MouseEvent) {
     --curl-after-transform: translateX(3.8%) scaleX(1.24);
 }
 
-.screen-flip-reverse-enter-active,
+.screen-flip-reverse-enter-active {
+    transform-origin: left center;
+    transition: transform .36s cubic-bezier(0.22, 0.61, 0.36, 1), opacity .36s ease;
+}
 .screen-flip-reverse-leave-active {
+    transform-origin: right center;
     transition: transform .36s cubic-bezier(0.22, 0.61, 0.36, 1), opacity .36s ease;
 }
 .screen-flip-reverse-enter-from {

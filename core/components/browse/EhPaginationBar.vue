@@ -260,5 +260,55 @@ function navigateSeek() {
       }
     }
   }
+
+  @media (max-width: 767px) {
+    padding: 6px 8px;
+
+    > .status-controls {
+      > .cursor-group {
+        > .mj-tb-btn,
+        > .jump-anchor > .jump-toggle {
+          height: 34px;
+          padding: 0 10px;
+          font-size: 12px;
+        }
+
+        > .jump-anchor > .jump-panel {
+          left: 10px;
+          right: 10px;
+          width: auto;
+          bottom: calc(60px + env(safe-area-inset-bottom, 0px));
+
+          > .jump-offsets > button {
+            height: 34px;
+          }
+
+          > .jump-date-row > .date-input {
+            height: 34px;
+            font-size: 16px;
+          }
+        }
+      }
+
+      > .numeric-group {
+        height: 34px;
+        max-width: 100%;
+        overflow-x: auto;
+        scrollbar-width: none;
+
+        &::-webkit-scrollbar {
+          display: none;
+        }
+
+        > .num-link,
+        > .num-span {
+          min-width: 34px;
+          padding: 0 10px;
+          font-size: 12px;
+          flex-shrink: 0;
+        }
+      }
+    }
+  }
 }
 </style>

@@ -48,8 +48,18 @@ export function detectPlatform(): PlatformDetectionResult {
       }
     }
 
+    if (/^\/mytags(\.php)?\/?$/i.test(pathname)) {
+      return {
+        platform: Platform.EH,
+        host,
+        pathname,
+        isAlbumPage: false,
+        pageMode: 'eh-mytags'
+      }
+    }
+
     if (
-      /^\/(gallerypopups|archiver|gallerytorrents|uconfig|home|mytags|torrents|bounty|news|logs|exchange|hathperks|stats)\.php$/i.test(
+      /^\/(gallerypopups|archiver|gallerytorrents|uconfig|home|torrents|bounty|news|logs|exchange|hathperks|stats)\.php$/i.test(
         pathname
       ) ||
       /^\/(lofi|mpv)\b/i.test(pathname)
@@ -88,7 +98,7 @@ export function detectPlatform(): PlatformDetectionResult {
   // Test platform: localhost or IP addresses
   if (isTestEnvironmentHost(host)) {
     const ehunterMode = new URLSearchParams(window.location.search).get('ehunterMode')
-    if (ehunterMode === 'eh-list' || ehunterMode === 'eh-gallery') {
+    if (ehunterMode === 'eh-list' || ehunterMode === 'eh-gallery' || ehunterMode === 'eh-mytags') {
       return {
         platform: Platform.TEST,
         host,

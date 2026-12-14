@@ -3,6 +3,8 @@
     :class="['mj-root', 'eh-browse-root', 'eh-list-app', { 'is-inactive': !mojaveState.isWindowActive }]"
     :data-theme="mojaveState.appearance === 'auto' ? undefined : mojaveState.appearance"
     :data-accent="mojaveState.accent"
+    :data-hand="mojaveState.handedness"
+    :data-section="data.sectionType || 'home'"
   >
     <EhMojaveMenuBar
       mode="list"
@@ -10,16 +12,16 @@
       :show-sidebar="showSidebar"
       :show-filter-bar="showFilterBar"
       :show-inspector="showInspector"
-      :can-prev="Boolean(data.cursorNav.prevUrl)"
-      :can-next="Boolean(data.cursorNav.nextUrl)"
+      :can-prev="Boolean(effectivePrevUrl)"
+      :can-next="Boolean(effectiveNextUrl)"
       @close-original="$emit('close')"
       @focus-search="focusSearch"
       @set-view="setViewMode"
       @toggle-sidebar="toggleSidebarUser"
-      @toggle-filter-bar="showFilterBar = !showFilterBar"
+      @toggle-filter-bar="handleToggleFilterBar"
       @toggle-inspector="toggleInspectorUser"
-      @prev-page="navigateTo(data.cursorNav.prevUrl)"
-      @next-page="navigateTo(data.cursorNav.nextUrl)"
+      @prev-page="navigateTo(effectivePrevUrl)"
+      @next-page="navigateTo(effectiveNextUrl)"
     />
 
     <EhBrowseHeader
@@ -29,22 +31,24 @@
       :view-mode="viewMode"
       :show-view-switch="data.items.length > 0"
       :show-sidebar="showSidebar"
-      :show-filter-bar="showFilterBar"
+      :show-filter-bar="isMobileBrowse ? showMobileFilterSheet : showFilterBar"
       :show-inspector="showInspector"
       :enabled-cat-count="enabledCategoryCount"
+      :has-active-filter="hasAnyActiveFilter"
       :query="query"
       @update:query="query = $event"
       @close="$emit('close')"
       @set-view="setViewMode"
       @toggle-sidebar="toggleSidebarUser"
-      @toggle-filter-bar="showFilterBar = !showFilterBar"
+      @toggle-filter-bar="handleToggleFilterBar"
       @toggle-inspector="toggleInspectorUser"
       @submit-search="submitSearch"
+      @open-mobile-prefs="showMobilePrefsSheet = true"
     />
 
-    <!-- Mojave Scope Bar (Categories & Advanced Search) -->
+    <!-- Desktop Mojave Scope Bar (Categories & Advanced Search) -->
     <section
-      v-if="showFilterBar || data.favFolders.length > 0"
+      v-if="!isMobileBrowse && (showFilterBar || data.favFolders.length > 0)"
       class="mj-scopebar"
       role="toolbar"
       aria-label="Search scope"
@@ -88,7 +92,7 @@
         </button>
 
         <button
-          v-if="query || fCats !== 0 || fSto || fSh || Number(fSrdd) > 0 || fSpf || fSpt"
+          v-if="hasAnyActiveFilter"
           type="button"
           class="mj-btn"
           @click="resetAllFilters"
@@ -155,11 +159,21 @@
       </div>
     </section>
 
+    <!-- Mobile Active Filter Summary Bar -->
+    <div v-if="isMobileBrowse && hasAnyActiveFilter" class="mob-active-filter-bar">
+      <button type="button" class="mob-filter-summary-btn" @click="showMobileFilterSheet = true">
+        <span>{{ mobileFilterSummary }}</span>
+      </button>
+      <button type="button" class="mj-tb-btn mob-filter-clear-btn" @click="clearAndResubmitFilters">
+        {{ i18n.clearBtn }}
+      </button>
+    </div>
+
     <!-- Main Split Workspace: Source-List Sidebar + Dense Content + Inspector -->
     <div class="list-workspace">
-      <!-- Mojave Translucent Source-List Sidebar (starts below toolbar) -->
+      <!-- Desktop Mojave Translucent Source-List Sidebar -->
       <nav
-        v-if="showSidebar && data.navLinks.length > 0"
+        v-if="!isMobileBrowse && showSidebar && data.navLinks.length > 0"
         class="mj-sidebar mj-mat mj-mat--sidebar"
         aria-label="Sidebar"
       >
@@ -282,7 +296,20 @@
                       <a :href="item.url" class="table-title-link" :title="item.title" @click.stop>
                         {{ item.title }}
                       </a>
-                      <div v-if="item.tags.length > 0" class="table-tag-strip">
+                      <div v-if="showMatchedWatchedTagsSection && getMatchedWatchedTags(item).length > 0" class="matched-watched-tags table-matched-tags">
+                        <a
+                          v-for="tag in getMatchedWatchedTags(item)"
+                          :key="tag.full"
+                          :href="tag.url"
+                          class="matched-tag-text"
+                          :title="tag.full"
+                          @click.stop
+                        >
+                          <span class="tag-accent-dot" aria-hidden="true"></span>
+                          <span class="tag-label-span">{{ tag.label }}</span>
+                        </a>
+                      </div>
+                      <div v-else-if="item.tags.length > 0" class="table-tag-strip">
                         <a
                           v-for="tag in item.tags.slice(0, 3)"
                           :key="tag.full"
@@ -300,7 +327,7 @@
                     <span :class="['eh-cat-badge', item.categoryClass]">{{ item.category }}</span>
                   </td>
                   <td class="cell-num">{{ item.pageCount > 0 ? item.pageCount : '—' }}</td>
-                  <td class="cell-num">{{ item.rating.toFixed(1) }}</td>
+                  <td class="cell-num"><span class="mj-star">★</span>{{ item.rating.toFixed(1) }}</td>
                   <td class="cell-lang">
                     {{ item.language ? (item.isTranslated ? `${item.language}·TR` : item.language) : '—' }}
                   </td>
@@ -324,11 +351,11 @@
                       </button>
                       <button
                         type="button"
-                        :class="['row-mini-btn', { favorited: item.isFavorited }]"
-                        :title="item.favoriteTitle || i18n.favoritesBtn"
-                        @click.stop="openModal(i18n.favoritesBtn, item.favPopupUrl)"
+                        :class="['row-mini-btn', { favorited: isItemFavorited(item) }]"
+                        :title="getItemFavoriteTitle(item)"
+                        @click.stop="openFavAction(item)"
                       >
-                        {{ item.isFavorited ? '♥' : '♡' }}
+                        {{ isItemFavorited(item) ? '♥' : '♡' }}
                       </button>
                     </div>
                   </td>
@@ -337,14 +364,14 @@
             </table>
           </div>
 
-          <!-- Mobile Dense Finder List (390px: 9-11 rows per screen) -->
+          <!-- Mobile Dense Finder List (1-Tap Open + Quick Peek + Fav) -->
           <div class="mobile-compact-list">
             <article
               v-for="item in sortedItems"
               :key="item.gid"
               :aria-selected="selectedGid === item.gid"
               class="gallery-row-card"
-              @click="selectItem(item.gid)"
+              @click="handleCardBodyClick(item)"
             >
               <a :href="item.url" class="row-cover-link" @click.stop>
                 <img
@@ -361,17 +388,31 @@
               <div class="row-main-col">
                 <a :href="item.url" class="card-title row-title-text" @click.stop>{{ item.title }}</a>
 
+                <div v-if="showMatchedWatchedTagsSection && getMatchedWatchedTags(item).length > 0" class="matched-watched-tags">
+                  <a
+                    v-for="tag in getMatchedWatchedTags(item)"
+                    :key="tag.full"
+                    :href="tag.url"
+                    class="matched-tag-text"
+                    :title="tag.full"
+                    @click.stop
+                  >
+                    <span class="tag-accent-dot" aria-hidden="true"></span>
+                    <span class="tag-label-span">{{ tag.label }}</span>
+                  </a>
+                </div>
+
                 <div class="row-dense-meta">
                   <span :class="['eh-cat-badge', item.categoryClass]">{{ item.category }}</span>
                   <span v-if="item.rankText" class="mono-meta">{{ item.rankText }}</span>
                   <span v-if="item.pageCount > 0" class="mono-meta">{{ item.pageCount }}p</span>
-                  <span class="mono-meta">★{{ item.rating.toFixed(1) }}</span>
+                  <span class="mono-meta"><span class="mj-star">★</span>{{ item.rating.toFixed(1) }}</span>
                   <span v-if="item.language" class="mono-meta">{{ item.language }}</span>
                   <span v-if="item.posted" class="mono-meta">{{ item.posted.slice(5, 10) }}</span>
                   <span v-if="item.uploader" class="uploader-inline">{{ item.uploader }}</span>
                 </div>
 
-                <div v-if="item.tags.length > 0" class="row-dense-tags">
+                <div v-if="(!isWatchedOrPopularOnly && (data.sectionType !== 'favorites' || getMatchedWatchedTags(item).length === 0)) && item.tags.length > 0" class="row-dense-tags">
                   <a
                     v-for="tag in item.tags.slice(0, 4)"
                     :key="tag.full"
@@ -379,7 +420,8 @@
                     :class="['mj-tag-chip', tag.weightClass]"
                     @click.stop
                   >
-                    {{ tag.label }}
+                    <span v-if="showMatchedWatchedTagsSection || tag.isWatched" class="tag-accent-dot" aria-hidden="true"></span>
+                    <span>{{ tag.label }}</span>
                   </a>
                 </div>
               </div>
@@ -387,44 +429,85 @@
               <div class="row-side-btns">
                 <button
                   type="button"
-                  :class="['row-mini-btn', { favorited: item.isFavorited }]"
-                  :title="item.favoriteTitle || i18n.favoritesBtn"
-                  @click.stop="openModal(i18n.favoritesBtn, item.favPopupUrl)"
+                  :class="['row-mini-btn', 'mob-row-btn', { favorited: isItemFavorited(item) }]"
+                  :aria-label="getItemFavoriteTitle(item)"
+                  :title="getItemFavoriteTitle(item)"
+                  @click.stop="openFavAction(item)"
                 >
-                  {{ item.isFavorited ? '♥' : '♡' }}
+                  {{ isItemFavorited(item) ? '♥' : '♡' }}
+                </button>
+                <button
+                  type="button"
+                  class="row-mini-btn mob-row-btn"
+                  :data-eh-peek="item.gid"
+                  :aria-label="i18n.quickPeek"
+                  :title="i18n.quickPeek"
+                  @click.stop="peekItem = item"
+                >
+                  ⋯
                 </button>
               </div>
             </article>
           </div>
         </template>
 
-        <!-- View 2: High-Density Contact-Sheet Icon Grid (3-col mobile, 5-6 col desktop) -->
-        <section v-else-if="sortedItems.length > 0 && viewMode === 'grid'" class="gallery-grid" data-eh-layout="grid">
+        <!-- View 2: High-Density Contact-Sheet Icon Grid (2-col mobile default, configurable) -->
+        <section
+          v-else-if="sortedItems.length > 0 && viewMode === 'grid'"
+          :class="['gallery-grid', isMobileBrowse ? `mob-grid-cols-${mobileGridCols}` : '']"
+          data-eh-layout="grid"
+        >
           <article
             v-for="item in sortedItems"
             :key="item.gid"
             :aria-selected="selectedGid === item.gid"
             class="gallery-card"
-            @click="selectItem(item.gid)"
+            @click="handleCardBodyClick(item)"
           >
-            <a :href="item.url" class="card-cover-link" @click.stop>
-              <img
-                v-if="item.coverUrl"
-                :src="item.coverUrl"
-                :alt="item.title"
-                loading="lazy"
-                decoding="async"
-                class="card-cover-img"
-              />
-              <div v-else class="card-cover-placeholder">No Cover</div>
-            </a>
+            <div class="card-cover-frame">
+              <a :href="item.url" class="card-cover-link" @click.stop>
+                <img
+                  v-if="item.coverUrl"
+                  :src="item.coverUrl"
+                  :alt="item.title"
+                  loading="lazy"
+                  decoding="async"
+                  class="card-cover-img"
+                />
+                <div v-else class="card-cover-placeholder">No Cover</div>
+              </a>
+              <button
+                type="button"
+                class="card-peek-btn"
+                :data-eh-peek="item.gid"
+                :aria-label="i18n.quickPeek"
+                :title="i18n.quickPeek"
+                @click.stop="peekItem = item"
+              >
+                ⋯
+              </button>
+            </div>
 
             <div class="card-body">
               <a :href="item.url" class="card-title" :title="item.title" @click.stop>{{ item.title }}</a>
 
+              <div v-if="showMatchedWatchedTagsSection && getMatchedWatchedTags(item).length > 0" class="matched-watched-tags">
+                <a
+                  v-for="tag in getMatchedWatchedTags(item)"
+                  :key="tag.full"
+                  :href="tag.url"
+                  class="matched-tag-text"
+                  :title="tag.full"
+                  @click.stop
+                >
+                  <span class="tag-accent-dot" aria-hidden="true"></span>
+                  <span class="tag-label-span">{{ tag.label }}</span>
+                </a>
+              </div>
+
               <div class="card-dense-line">
                 <span class="cat-short">{{ item.rankText ? `${item.rankText} ` : '' }}{{ item.category }}</span>
-                <span class="mono-num">{{ item.pageCount > 0 ? `${item.pageCount}p` : '' }} ★{{ item.rating.toFixed(1) }}</span>
+                <span class="mono-num">{{ item.pageCount > 0 ? `${item.pageCount}p` : '' }} <span class="mj-star">★</span>{{ item.rating.toFixed(1) }}</span>
               </div>
             </div>
           </article>
@@ -454,7 +537,7 @@
       </main>
 
       <!-- Desktop Right Inspector Pane -->
-      <aside v-if="showInspector && selectedItem && data.items.length > 0" class="mj-inspector" aria-label="Gallery inspector">
+      <aside v-if="!isMobileBrowse && showInspector && selectedItem && data.items.length > 0" class="mj-inspector" aria-label="Gallery inspector">
         <div class="insp-header">
           <span class="insp-heading">{{ i18n.toggleInspector }}</span>
         </div>
@@ -534,9 +617,628 @@
     </div>
 
     <EhPaginationBar
+      v-if="!isMobileBrowse"
       :cursor-nav="data.cursorNav"
       :numeric-pages="data.numericPages"
       :summary-text="statusSummaryText"
+    />
+
+    <!-- Mobile Sticky Bottom Chrome: Favorites Category Bar + Thumb-Zone Navigation Bar -->
+    <div v-if="isMobileBrowse" class="mob-bottom-chrome">
+      <div v-if="data.favFolders.length > 0" class="mob-fav-strip mj-mat mj-mat--titlebar" data-eh-fav-strip="1">
+        <a
+          v-for="folder in data.favFolders"
+          :key="folder.favcat + folder.label"
+          :href="folder.url"
+          :aria-pressed="folder.active"
+          class="mob-fav-chip"
+        >
+          <span>{{ folder.label }}</span>
+          <span v-if="folder.count" class="folder-num">({{ folder.count }})</span>
+        </a>
+      </div>
+
+      <nav
+        :class="['mob-bottom-dock', 'mj-mat', 'mj-mat--titlebar', `hand-${mojaveState.handedness}`]"
+        aria-label="Mobile browse bar"
+      >
+      <button
+        type="button"
+        class="dock-search-bar"
+        data-eh-cat-toggle="1"
+        data-eh-search-trigger="1"
+        :aria-label="i18n.filtersTitle"
+        @click="showMobileFilterSheet = true"
+      >
+        <svg class="dock-search-glass" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+          <path fill="currentColor" d="M11.742 10.344a6.5 6.5 0 10-1.397 1.398h-.001l3.85 3.85a1 1 0 001.415-1.414l-3.85-3.85zm-5.242.656a5 5 0 110-10 5 5 0 010 10z" />
+        </svg>
+        <span :class="['dock-search-text', { placeholder: !query }]">{{ query || `${i18n.searchBtn}…` }}</span>
+        <span v-if="enabledCategoryCount < 10" class="dock-filter-badge">{{ enabledCategoryCount }}/10</span>
+        <span v-else-if="hasAnyActiveFilter" class="dock-filter-dot" aria-hidden="true"></span>
+      </button>
+
+      <button
+        type="button"
+        class="mj-tb-btn dock-btn dock-sections"
+        data-eh-mobile-sections="1"
+        @click="showMobileSectionsSheet = true"
+      >
+        <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+          <path fill="currentColor" d="M2 3.5A1.5 1.5 0 013.5 2h3.172a1.5 1.5 0 011.06.44l.829.828a.5.5 0 00.353.146H12.5A1.5 1.5 0 0114 4.914V12.5A1.5 1.5 0 0112.5 14h-9A1.5 1.5 0 012 12.5v-9z" />
+        </svg>
+        <span class="dock-btn-text">{{ compactSectionLabel }}</span>
+      </button>
+
+      <div class="mj-seg dock-nav-seg" aria-label="Page navigation">
+        <a
+          v-if="effectivePrevUrl"
+          :href="effectivePrevUrl"
+          class="nav-seg-cell"
+          aria-label="Previous page"
+        >
+          ‹
+        </a>
+        <span v-else class="nav-seg-cell disabled">‹</span>
+
+        <button
+          type="button"
+          class="nav-seg-cell jump-icon-btn"
+          data-eh-mobile-jump="1"
+          :disabled="!hasMobilePagerOptions"
+          :aria-label="i18n.jumpSeek"
+          :title="i18n.jumpSeek"
+          @click="showMobileJumpSheet = true"
+        >
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+            <path fill="currentColor" d="M4.5 1a.5.5 0 01.5.5V2h6v-.5a.5.5 0 011 0V2h1.5A1.5 1.5 0 0115 3.5v10a1.5 1.5 0 01-1.5 1.5h-11A1.5 1.5 0 011 13.5v-10A1.5 1.5 0 012.5 2H4v-.5a.5.5 0 01.5-.5zM2.5 5v8.5a.5.5 0 00.5.5h10a.5.5 0 00.5-.5V5h-11zm2 2.5a.5.5 0 01.5-.5h2a.5.5 0 01.5.5v2a.5.5 0 01-.5.5H5a.5.5 0 01-.5-.5v-2z" />
+          </svg>
+        </button>
+
+        <a
+          v-if="effectiveNextUrl"
+          :href="effectiveNextUrl"
+          class="nav-seg-cell"
+          aria-label="Next page"
+        >
+          ›
+        </a>
+        <span v-else class="nav-seg-cell disabled">›</span>
+      </div>
+
+      <button
+        type="button"
+        class="mj-tb-btn dock-btn dock-prefs"
+        data-eh-mobile-prefs="1"
+        :aria-label="i18n.prefsAndMenu"
+        @click="showMobilePrefsSheet = true"
+      >
+        ⋯
+      </button>
+    </nav>
+    </div>
+
+    <!-- Sheet 1: Mobile Unified Filter & Search (Search Input at Bottom) -->
+    <EhMobileSheet
+      :visible="showMobileFilterSheet"
+      :title="i18n.filtersTitle"
+      @close="showMobileFilterSheet = false"
+    >
+      <div class="mob-sheet-section">
+        <div class="mob-section-top">
+          <span class="mob-sec-heading">{{ i18n.categories }} ({{ enabledCategoryCount }}/10)</span>
+          <div class="mob-sec-mini-actions">
+            <button type="button" class="mj-tb-btn" @click="selectAllCategories">{{ i18n.selectAll }}</button>
+            <button type="button" class="mj-tb-btn" @click="invertCategories">{{ i18n.invertSelection }}</button>
+          </div>
+        </div>
+        <div class="mob-cat-grid">
+          <button
+            v-for="cat in EH_CATEGORIES"
+            :key="cat.bit"
+            type="button"
+            :data-eh-cat="cat.bit"
+            :aria-pressed="isCategoryEnabled(cat.bit)"
+            class="mob-cat-btn"
+            @click="toggleCategory(cat.bit)"
+          >
+            <span :class="['cat-dot', cat.colorClass]"></span>
+            <span class="cat-name">{{ cat.label }}</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="mob-sheet-section">
+        <span class="mob-sec-heading">{{ i18n.minRating }}</span>
+        <div role="radiogroup" class="mj-seg mob-rating-seg">
+          <button
+            v-for="opt in ratingOptions"
+            :key="opt.val"
+            type="button"
+            role="radio"
+            :aria-checked="fSrdd === opt.val"
+            @click="fSrdd = opt.val"
+          >
+            {{ opt.label }}
+          </button>
+        </div>
+      </div>
+
+      <div class="mob-sheet-section">
+        <span class="mob-sec-heading">{{ i18n.pageRange }}</span>
+        <div class="mob-range-row">
+          <input
+            v-model="fSpf"
+            type="number"
+            inputmode="numeric"
+            min="1"
+            placeholder="Min"
+            class="mj-field mob-sheet-input"
+          />
+          <span class="range-dash">–</span>
+          <input
+            v-model="fSpt"
+            type="number"
+            inputmode="numeric"
+            min="1"
+            placeholder="Max"
+            class="mj-field mob-sheet-input"
+          />
+        </div>
+      </div>
+
+      <div class="mob-sheet-section">
+        <span class="mob-sec-heading">{{ i18n.advancedOptions }}</span>
+        <div class="mob-check-list">
+          <label class="mob-check-row">
+            <span>{{ i18n.requireTorrent }}</span>
+            <input v-model="fSto" type="checkbox" class="mob-checkbox" />
+          </label>
+          <label class="mob-check-row">
+            <span>{{ i18n.browseExpunged }}</span>
+            <input v-model="fSh" type="checkbox" class="mob-checkbox" />
+          </label>
+          <label class="mob-check-row">
+            <span>{{ i18n.disableFilters }}: Lang</span>
+            <input v-model="fSfl" type="checkbox" class="mob-checkbox" />
+          </label>
+          <label class="mob-check-row">
+            <span>{{ i18n.disableFilters }}: Uploader</span>
+            <input v-model="fSfu" type="checkbox" class="mob-checkbox" />
+          </label>
+          <label class="mob-check-row">
+            <span>{{ i18n.disableFilters }}: Tags</span>
+            <input v-model="fSft" type="checkbox" class="mob-checkbox" />
+          </label>
+        </div>
+      </div>
+
+      <template #footer>
+        <div class="mob-filter-footer-stack">
+          <div v-if="recentSearches.length > 0" class="mob-recent-searches" data-eh-recent-searches="1">
+            <div class="recent-head">
+              <span class="recent-title">{{ i18n.recentSearches }}</span>
+              <button
+                type="button"
+                class="recent-clear-btn"
+                data-eh-recent-clear="1"
+                @click="clearRecentSearches"
+              >
+                {{ i18n.clearBtn }}
+              </button>
+            </div>
+            <div class="mob-recent-chips">
+              <div
+                v-for="term in recentSearches"
+                :key="term"
+                class="recent-chip"
+                data-eh-recent-chip="1"
+              >
+                <button
+                  type="button"
+                  class="recent-chip-btn"
+                  @click="pickRecentSearch(term)"
+                >
+                  {{ term }}
+                </button>
+                <button
+                  type="button"
+                  class="recent-chip-del"
+                  :aria-label="`Remove ${term}`"
+                  @click.stop="removeRecentSearch(term)"
+                >
+                  ×
+                </button>
+              </div>
+            </div>
+          </div>
+          <div class="mob-bottom-search-box">
+            <svg class="search-glass" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+              <path fill="currentColor" d="M11.742 10.344a6.5 6.5 0 10-1.397 1.398h-.001l3.85 3.85a1 1 0 001.415-1.414l-3.85-3.85zm-5.242.656a5 5 0 110-10 5 5 0 010 10z" />
+            </svg>
+            <input
+              v-model="query"
+              type="search"
+              enterkeyhint="search"
+              class="mj-field mob-bottom-search-input"
+              :placeholder="i18n.searchPlaceholder"
+              aria-label="Search galleries"
+              @keydown.enter.prevent="applyMobileSearch"
+            />
+            <button
+              v-if="query"
+              type="button"
+              class="search-clear"
+              :aria-label="i18n.clearBtn"
+              @click="query = ''"
+            >
+              ×
+            </button>
+          </div>
+          <div class="mob-bottom-search-btns">
+            <button type="button" class="mj-btn mob-footer-btn" @click="resetAllFilters">
+              {{ i18n.clearBtn }}
+            </button>
+            <button type="button" class="mj-btn mj-btn--default mob-footer-primary" @click="applyMobileSearch">
+              {{ i18n.searchBtn }}
+            </button>
+          </div>
+        </div>
+      </template>
+    </EhMobileSheet>
+
+    <!-- Sheet 2: Mobile Sections Navigation -->
+    <EhMobileSheet
+      :visible="showMobileSectionsSheet"
+      :title="i18n.sectionsBtn"
+      @close="showMobileSectionsSheet = false"
+    >
+      <div v-if="internalNavLinks.length > 0" class="mob-sheet-section">
+        <span class="mob-sec-heading">Locations</span>
+        <div class="mob-nav-list">
+          <a
+            v-for="link in internalNavLinks"
+            :key="link.url + link.label"
+            :href="link.url"
+            :aria-current="link.active ? 'page' : undefined"
+            :class="['mob-nav-row', { active: link.active }]"
+            @click="showMobileSectionsSheet = false"
+          >
+            <span>{{ link.label }}</span>
+            <span class="row-arrow">›</span>
+          </a>
+        </div>
+      </div>
+
+      <div v-if="externalNavLinks.length > 0" class="mob-sheet-section">
+        <span class="mob-sec-heading">Community</span>
+        <div class="mob-nav-list">
+          <a
+            v-for="link in externalNavLinks"
+            :key="link.url + link.label"
+            :href="link.url"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="mob-nav-row"
+            @click="showMobileSectionsSheet = false"
+          >
+            <span>{{ link.label }}</span>
+            <span class="row-arrow">↗</span>
+          </a>
+        </div>
+      </div>
+    </EhMobileSheet>
+
+    <!-- Sheet 3: Mobile Jump / Seek & Pagination -->
+    <EhMobileSheet
+      :visible="showMobileJumpSheet"
+      :title="i18n.jumpSeek"
+      @close="showMobileJumpSheet = false"
+    >
+      <div class="mob-sheet-section">
+        <div class="mob-pager-endpoints">
+          <a v-if="data.cursorNav.firstUrl" :href="data.cursorNav.firstUrl" class="mj-btn mob-page-btn">« First</a>
+          <a v-if="effectivePrevUrl" :href="effectivePrevUrl" class="mj-btn mob-page-btn">‹ Prev</a>
+          <a v-if="effectiveNextUrl" :href="effectiveNextUrl" class="mj-btn mob-page-btn">Next ›</a>
+          <a v-if="data.cursorNav.lastUrl" :href="data.cursorNav.lastUrl" class="mj-btn mob-page-btn">Last »</a>
+        </div>
+      </div>
+
+      <div v-if="data.cursorNav.hasJumpSeek" class="mob-sheet-section">
+        <span class="mob-sec-heading">Quick Jump</span>
+        <div class="mob-jump-grid">
+          <button
+            v-for="off in quickOffsets"
+            :key="off"
+            type="button"
+            class="mj-btn mob-jump-chip"
+            @click="navigateJump(off)"
+          >
+            {{ off }}
+          </button>
+        </div>
+
+        <div class="mob-seek-date-row">
+          <input
+            v-model="seekDate"
+            type="date"
+            class="mj-field mob-sheet-input"
+            :min="data.cursorNav.minDate || '2007-03-20'"
+            :max="data.cursorNav.maxDate"
+          />
+          <button
+            type="button"
+            class="mj-btn mj-btn--default mob-seek-apply"
+            :disabled="!seekDate"
+            @click="navigateSeek"
+          >
+            {{ i18n.applyBtn }}
+          </button>
+        </div>
+      </div>
+
+      <div v-if="data.numericPages.length > 0" class="mob-sheet-section">
+        <span class="mob-sec-heading">Pages</span>
+        <div class="mob-num-pages">
+          <template v-for="pg in data.numericPages" :key="pg.label + (pg.url || '')">
+            <a
+              v-if="pg.url && !pg.active && !pg.disabled"
+              :href="pg.url"
+              class="mj-btn mob-num-btn"
+            >
+              {{ pg.label }}
+            </a>
+            <span
+              v-else
+              :class="['mj-btn', 'mob-num-btn', { 'mj-btn--default': pg.active, disabled: pg.disabled }]"
+            >
+              {{ pg.label }}
+            </span>
+          </template>
+        </div>
+      </div>
+    </EhMobileSheet>
+
+    <!-- Sheet 4: Mobile Quick-Peek Inspector -->
+    <EhMobileSheet
+      :visible="Boolean(peekItem)"
+      :title="i18n.quickPeek"
+      @close="peekItem = null"
+    >
+      <template v-if="peekItem">
+        <div class="mob-peek-hero">
+          <a :href="peekItem.url" class="peek-cover-box">
+            <img v-if="peekItem.coverUrl" :src="peekItem.coverUrl" :alt="peekItem.title" class="peek-cover-img" />
+          </a>
+          <div class="peek-info-col">
+            <div class="peek-badge-line">
+              <span :class="['eh-cat-badge', peekItem.categoryClass]">{{ peekItem.category }}</span>
+              <span v-if="peekItem.pageCount > 0" class="mono-meta">{{ peekItem.pageCount }}p</span>
+              <span class="mono-meta"><span class="mj-star">★</span>{{ peekItem.rating.toFixed(1) }}</span>
+            </div>
+            <div class="peek-title">{{ peekItem.title }}</div>
+            <div v-if="showMatchedWatchedTagsSection && getMatchedWatchedTags(peekItem).length > 0" class="matched-watched-tags">
+              <a
+                v-for="tag in getMatchedWatchedTags(peekItem)"
+                :key="tag.full"
+                :href="tag.url"
+                class="matched-tag-text"
+              >
+                <span class="tag-accent-dot" aria-hidden="true"></span>
+                <span class="tag-label-span">{{ tag.label }}</span>
+              </a>
+            </div>
+            <div class="peek-submeta">
+              <span v-if="peekItem.language">{{ peekItem.language }}</span>
+              <span v-if="peekItem.posted">{{ peekItem.posted }}</span>
+              <a v-if="peekItem.uploader && peekItem.uploaderUrl" :href="peekItem.uploaderUrl" class="peek-uploader">
+                {{ peekItem.uploader }}
+              </a>
+              <span v-else-if="peekItem.uploader">{{ peekItem.uploader }}</span>
+            </div>
+          </div>
+        </div>
+
+        <div v-if="peekItem.tags.length > 0" class="mob-sheet-section">
+          <span class="mob-sec-heading">{{ i18n.tagsTitle }} ({{ peekItem.tags.length }})</span>
+          <div class="mob-peek-tags">
+            <a
+              v-for="tag in peekItem.tags"
+              :key="tag.full"
+              :href="tag.url"
+              :class="['mob-peek-tag', tag.weightClass]"
+            >
+              {{ tag.full }}
+            </a>
+          </div>
+        </div>
+      </template>
+
+      <template #footer v-if="peekItem">
+        <button
+          type="button"
+          class="mj-btn mob-footer-btn"
+          @click="openFavFromPeek(peekItem)"
+        >
+          {{ isItemFavorited(peekItem) ? '♥ ' : '♡ ' }}{{ i18n.favoritesBtn }}
+        </button>
+        <button
+          v-if="peekItem.torrentPopupUrl"
+          type="button"
+          class="mj-btn mob-footer-btn"
+          @click="openModalFromPeek(i18n.torrentsBtn, peekItem.torrentPopupUrl)"
+        >
+          {{ i18n.torrentsBtn }}
+        </button>
+        <a :href="peekItem.url" class="mj-btn mj-btn--default mob-footer-primary">
+          {{ i18n.openGallery }}
+        </a>
+      </template>
+    </EhMobileSheet>
+
+    <!-- Sheet 5: Mobile Menu, View, Sort & Appearance -->
+    <EhMobileSheet
+      :visible="showMobilePrefsSheet"
+      :title="i18n.prefsAndMenu"
+      @close="showMobilePrefsSheet = false"
+    >
+      <div v-if="data.items.length > 0" class="mob-sheet-section">
+        <span class="mob-sec-heading">{{ i18n.menuView }}</span>
+        <div role="radiogroup" aria-label="View mode" class="mj-seg mob-full-seg">
+          <button
+            type="button"
+            role="radio"
+            data-eh-view="list"
+            :aria-checked="viewMode === 'list'"
+            @click="setViewMode('list')"
+          >
+            {{ i18n.tableView }}
+          </button>
+          <button
+            type="button"
+            role="radio"
+            data-eh-view="grid"
+            :aria-checked="viewMode === 'grid'"
+            @click="setViewMode('grid')"
+          >
+            {{ i18n.iconView }}
+          </button>
+        </div>
+      </div>
+
+      <div v-if="data.items.length > 0" class="mob-sheet-section">
+        <span class="mob-sec-heading">{{ i18n.gridColumns }}</span>
+        <div role="radiogroup" :aria-label="i18n.gridColumns" class="mj-seg mob-full-seg">
+          <button
+            v-for="cols in gridColumnOptions"
+            :key="cols"
+            type="button"
+            role="radio"
+            :data-eh-grid-cols="cols"
+            :aria-checked="mobileGridCols === cols"
+            @click="setMobileGridCols(cols)"
+          >
+            {{ cols }}×
+          </button>
+        </div>
+      </div>
+
+      <div class="mob-sheet-section">
+        <span class="mob-sec-heading">{{ i18n.sortBy }}</span>
+        <div class="mob-sort-grid">
+          <button
+            v-for="opt in mobileSortOptions"
+            :key="opt.key"
+            type="button"
+            :aria-pressed="sortKey === opt.key"
+            :class="['mj-tb-btn', 'mob-sort-btn', { active: sortKey === opt.key }]"
+            @click="selectMobileSort(opt.key)"
+          >
+            <span>{{ opt.label }}</span>
+            <span v-if="sortKey === opt.key && opt.key !== 'none'" class="sort-dir">{{ sortDir === 'asc' ? '▲' : '▼' }}</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="mob-sheet-section">
+        <span class="mob-sec-heading">{{ i18n.appearance }}</span>
+        <div role="radiogroup" class="mj-seg mob-full-seg">
+          <button
+            type="button"
+            role="radio"
+            :aria-checked="mojaveState.appearance === 'auto'"
+            @click="setMojaveAppearance('auto')"
+          >
+            {{ i18n.appearanceAuto }}
+          </button>
+          <button
+            type="button"
+            role="radio"
+            :aria-checked="mojaveState.appearance === 'light'"
+            @click="setMojaveAppearance('light')"
+          >
+            {{ i18n.appearanceLight }}
+          </button>
+          <button
+            type="button"
+            role="radio"
+            :aria-checked="mojaveState.appearance === 'dark'"
+            @click="setMojaveAppearance('dark')"
+          >
+            {{ i18n.appearanceDark }}
+          </button>
+        </div>
+      </div>
+
+      <div class="mob-sheet-section">
+        <span class="mob-sec-heading">{{ i18n.accentColor }}</span>
+        <div class="mob-accent-swatches">
+          <button
+            v-for="acc in MOJAVE_ACCENTS"
+            :key="acc"
+            type="button"
+            :aria-label="acc"
+            :aria-pressed="mojaveState.accent === acc"
+            :class="['accent-swatch', `acc-${acc}`, { active: mojaveState.accent === acc }]"
+            @click="setMojaveAccent(acc)"
+          ></button>
+        </div>
+      </div>
+
+      <div class="mob-sheet-section">
+        <span class="mob-sec-heading">{{ i18n.handednessLabel }}</span>
+        <div role="radiogroup" :aria-label="i18n.handednessLabel" class="mj-seg mob-full-seg">
+          <button
+            type="button"
+            role="radio"
+            data-eh-hand="left"
+            :aria-checked="mojaveState.handedness === 'left'"
+            @click="setMojaveHandedness('left')"
+          >
+            {{ i18n.leftHand }}
+          </button>
+          <button
+            type="button"
+            role="radio"
+            data-eh-hand="right"
+            :aria-checked="mojaveState.handedness === 'right'"
+            @click="setMojaveHandedness('right')"
+          >
+            {{ i18n.rightHand }}
+          </button>
+        </div>
+      </div>
+
+      <div class="mob-sheet-section">
+        <span class="mob-sec-heading">Language</span>
+        <div role="radiogroup" class="mj-seg mob-full-seg">
+          <button type="button" role="radio" :aria-checked="lang === 'en'" @click="setLang('en')">English</button>
+          <button type="button" role="radio" :aria-checked="lang === 'cn'" @click="setLang('cn')">简体中文</button>
+          <button type="button" role="radio" :aria-checked="lang === 'jp'" @click="setLang('jp')">日本語</button>
+        </div>
+      </div>
+
+      <div class="mob-sheet-section">
+        <button
+          type="button"
+          class="mj-btn mob-original-btn"
+          data-eh-original-btn="1"
+          @click="triggerOriginalUi"
+        >
+          {{ i18n.originalUi }}
+        </button>
+      </div>
+    </EhMobileSheet>
+
+    <EhFavSheet
+      :visible="favSheetState.visible"
+      :url="favSheetState.url"
+      :is-test-mode="data.isTestMode"
+      :initial-favorited="favSheetState.initialFavorited"
+      :initial-title="favSheetState.title"
+      @close="favSheetState.visible = false"
+      @saved="handleFavSaved"
+      @fallback-modal="(url) => openModal(i18n.favoritesBtn, url)"
     />
 
     <EhActionModal
@@ -550,16 +1252,30 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
-import { EH_CATEGORIES, type EhGalleryCardItem, type EhListPageData } from '../../model/ehBrowse'
-import { i18n } from '../../store/i18n'
-import { initMojaveTheme, mojaveState } from '../../store/mojaveTheme'
+import { EH_CATEGORIES, type EhGalleryCardItem, type EhGalleryTag, type EhListPageData } from '../../model/ehBrowse'
+import { i18n, lang, setLang } from '../../store/i18n'
+import {
+  MOJAVE_ACCENTS,
+  initMojaveTheme,
+  mojaveState,
+  setMojaveAccent,
+  setMojaveAppearance,
+  setMojaveHandedness
+} from '../../store/mojaveTheme'
+import { isPhoneViewport } from '../../utils/mobileViewport'
+import { readCachedWatchedTags, syncWatchedTagsFromMyTagsIfNeeded } from '../../utils/watchedTagsCache'
 import PlatformService from '../../../src/platform/base/service/PlatformService.js'
 import EhMojaveMenuBar from './EhMojaveMenuBar.vue'
 import EhBrowseHeader from './EhBrowseHeader.vue'
 import EhPaginationBar from './EhPaginationBar.vue'
 import EhActionModal from './EhActionModal.vue'
+import EhMobileSheet from './EhMobileSheet.vue'
+import EhFavSheet from './EhFavSheet.vue'
 
 const VIEW_MODE_STORAGE_KEY = 'ehunter:browse:viewMode'
+const MOBILE_GRID_COLS_KEY = 'ehunter:browse:mobileGridCols'
+const RECENT_SEARCHES_KEY = 'ehunter:browse:recentSearches'
+const MAX_RECENT_SEARCHES = 10
 
 const props = defineProps<{
   data: EhListPageData
@@ -571,7 +1287,16 @@ const emit = defineEmits<{
 
 initMojaveTheme()
 
-const isDesktopViewport = typeof window !== 'undefined' ? window.innerWidth >= 768 : true
+function normalizeGridCols(raw: unknown): 1 | 2 | 3 | 4 {
+  const n = Number(raw)
+  if (n === 1 || n === 2 || n === 3 || n === 4) {
+    return n
+  }
+  return 2
+}
+
+const isDesktopViewport = !isPhoneViewport()
+const isMobileBrowse = ref(isPhoneViewport())
 const savedMode = PlatformService.storageGet(VIEW_MODE_STORAGE_KEY, null)
 const viewMode = ref<'grid' | 'list'>(
   savedMode === 'list' || savedMode === 'grid'
@@ -579,6 +1304,10 @@ const viewMode = ref<'grid' | 'list'>(
     : isDesktopViewport
       ? 'list'
       : 'grid'
+)
+const gridColumnOptions = [1, 2, 3, 4] as const
+const mobileGridCols = ref<1 | 2 | 3 | 4>(
+  normalizeGridCols(PlatformService.storageGet(MOBILE_GRID_COLS_KEY, 2))
 )
 
 const userToggledSidebar = ref(false)
@@ -588,6 +1317,14 @@ const showSidebar = ref(typeof window !== 'undefined' ? window.innerWidth >= 860
 const showFilterBar = ref(props.data.search.hasSearchBox && (typeof window !== 'undefined' ? window.innerWidth >= 900 : false))
 const showInspector = ref(typeof window !== 'undefined' ? window.innerWidth >= 1024 : false)
 const showAdvanced = ref(props.data.search.advSearch)
+
+const showMobileFilterSheet = ref(false)
+const showMobileSectionsSheet = ref(false)
+const showMobileJumpSheet = ref(false)
+const showMobilePrefsSheet = ref(false)
+const peekItem = ref<EhGalleryCardItem | null>(null)
+const seekDate = ref(props.data.cursorNav.maxDate || '')
+const quickOffsets = ['1d', '3d', '1w', '2w', '1m', '6m', '1y', '2y']
 
 function toggleSidebarUser() {
   userToggledSidebar.value = true
@@ -599,7 +1336,138 @@ function toggleInspectorUser() {
   showInspector.value = !showInspector.value
 }
 
+function handleToggleFilterBar() {
+  if (isMobileBrowse.value) {
+    showMobileFilterSheet.value = !showMobileFilterSheet.value
+  } else {
+    showFilterBar.value = !showFilterBar.value
+  }
+}
+
+function readRecentSearchesFromStorage(): string[] {
+  try {
+    const raw = window.localStorage.getItem(RECENT_SEARCHES_KEY)
+    if (!raw) return []
+    const parsed = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return []
+    return parsed
+      .map((s) => String(s).trim())
+      .filter(Boolean)
+      .slice(0, MAX_RECENT_SEARCHES)
+  } catch {
+    return []
+  }
+}
+
+const recentSearches = ref<string[]>(readRecentSearchesFromStorage())
+const cachedWatchedSet = ref<Set<string>>(readCachedWatchedTags())
+const favOverrides = reactive<Record<string, { isFavorited: boolean; title: string }>>({})
+const favSheetState = reactive({
+  visible: false,
+  gid: '',
+  url: '',
+  initialFavorited: false,
+  title: ''
+})
+
+const isWatchedOrPopularOnly = computed(
+  () => props.data.sectionType === 'watched' || props.data.sectionType === 'popular'
+)
+const showMatchedWatchedTagsSection = computed(
+  () =>
+    props.data.sectionType === 'watched' ||
+    props.data.sectionType === 'popular' ||
+    props.data.sectionType === 'favorites'
+)
+
+function saveRecentSearch(raw: string) {
+  const cleaned = raw.trim()
+  if (!cleaned) return
+  const lower = cleaned.toLowerCase()
+  const next = [cleaned, ...recentSearches.value.filter((item) => item.toLowerCase() !== lower)].slice(
+    0,
+    MAX_RECENT_SEARCHES
+  )
+  recentSearches.value = next
+  try {
+    window.localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(next))
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function removeRecentSearch(term: string) {
+  const lower = term.toLowerCase()
+  const next = recentSearches.value.filter((item) => item.toLowerCase() !== lower)
+  recentSearches.value = next
+  try {
+    window.localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(next))
+  } catch {
+    // Ignore
+  }
+}
+
+function clearRecentSearches() {
+  recentSearches.value = []
+  try {
+    window.localStorage.removeItem(RECENT_SEARCHES_KEY)
+  } catch {
+    // Ignore
+  }
+}
+
+function pickRecentSearch(term: string) {
+  if (query.value.trim() === term.trim()) {
+    applyMobileSearch()
+  } else {
+    query.value = term
+  }
+}
+
+function setMobileGridCols(cols: 1 | 2 | 3 | 4) {
+  mobileGridCols.value = cols
+  PlatformService.storageSet(MOBILE_GRID_COLS_KEY, cols)
+}
+
+function isItemFavorited(item: EhGalleryCardItem): boolean {
+  if (Object.prototype.hasOwnProperty.call(favOverrides, item.gid)) {
+    return favOverrides[item.gid].isFavorited
+  }
+  return item.isFavorited
+}
+
+function getItemFavoriteTitle(item: EhGalleryCardItem): string {
+  if (Object.prototype.hasOwnProperty.call(favOverrides, item.gid)) {
+    return favOverrides[item.gid].title || i18n.value.favoritesBtn
+  }
+  return item.favoriteTitle || i18n.value.favoritesBtn
+}
+
+function getMatchedWatchedTags(item: EhGalleryCardItem): EhGalleryTag[] {
+  const watchedSet = cachedWatchedSet.value
+  const matched: EhGalleryTag[] = []
+  const seen = new Set<string>()
+  const pushUnique = (tag: EhGalleryTag) => {
+    const key = tag.full.toLowerCase()
+    if (seen.has(key)) return
+    seen.add(key)
+    matched.push(tag)
+  }
+  if (item.watchedTags && item.watchedTags.length > 0) {
+    item.watchedTags.forEach(pushUnique)
+  }
+  for (const tag of item.tags) {
+    const fullLower = tag.full.toLowerCase()
+    const labelLower = tag.label.toLowerCase()
+    if (tag.isWatched || watchedSet.has(fullLower) || watchedSet.has(labelLower)) {
+      pushUnique(tag)
+    }
+  }
+  return matched
+}
+
 function syncResponsivePanes() {
+  isMobileBrowse.value = isPhoneViewport()
   if (!userToggledSidebar.value) {
     showSidebar.value = window.innerWidth >= 860
   }
@@ -611,7 +1479,8 @@ function syncResponsivePanes() {
 const headerRef = ref<InstanceType<typeof EhBrowseHeader> | null>(null)
 const selectedGid = ref<string>(props.data.items[0]?.gid || '')
 
-const sortKey = ref<'none' | 'title' | 'category' | 'pages' | 'rating' | 'posted'>('none')
+type SortKey = 'none' | 'title' | 'category' | 'pages' | 'rating' | 'posted'
+const sortKey = ref<SortKey>('none')
 const sortDir = ref<'asc' | 'desc'>('desc')
 
 const query = ref(props.data.search.query)
@@ -625,6 +1494,22 @@ const fSfl = ref(props.data.search.fSfl)
 const fSfu = ref(props.data.search.fSfu)
 const fSft = ref(props.data.search.fSft)
 
+const ratingOptions = computed(() => [
+  { val: '0', label: i18n.value.anyRating },
+  { val: '2', label: '2+★' },
+  { val: '3', label: '3+★' },
+  { val: '4', label: '4+★' },
+  { val: '5', label: '5★' }
+])
+
+const mobileSortOptions = computed<Array<{ key: SortKey; label: string }>>(() => [
+  { key: 'none', label: i18n.value.sortDefault },
+  { key: 'rating', label: i18n.value.colRating },
+  { key: 'pages', label: i18n.value.colPages },
+  { key: 'posted', label: i18n.value.colPublished },
+  { key: 'title', label: i18n.value.colTitle }
+])
+
 const modalState = reactive({
   visible: false,
   title: '',
@@ -634,8 +1519,101 @@ const modalState = reactive({
 const internalNavLinks = computed(() => props.data.navLinks.filter((l) => !l.isExternal))
 const externalNavLinks = computed(() => props.data.navLinks.filter((l) => l.isExternal))
 
+const activeSectionLabel = computed(() => {
+  const active = props.data.navLinks.find((l) => l.active)
+  return active?.label || i18n.value.sectionsBtn
+})
+
+const compactSectionLabel = computed(() => {
+  const label = activeSectionLabel.value
+  if (/^front\s*page$/i.test(label)) {
+    return 'Home'
+  }
+  return label
+})
+
 const enabledCategoryCount = computed(() => {
   return EH_CATEGORIES.filter((cat) => (fCats.value & cat.bit) === 0).length
+})
+
+const hasAnyActiveFilter = computed(() => {
+  return Boolean(
+    query.value ||
+      fCats.value !== 0 ||
+      fSto.value ||
+      fSh.value ||
+      Number(fSrdd.value) > 0 ||
+      fSpf.value ||
+      fSpt.value
+  )
+})
+
+const mobileFilterSummary = computed(() => {
+  const parts: string[] = []
+  if (query.value) {
+    parts.push(`"${query.value}"`)
+  }
+  if (enabledCategoryCount.value < 10) {
+    parts.push(`${enabledCategoryCount.value}/10 ${i18n.value.categories}`)
+  }
+  if (Number(fSrdd.value) > 0) {
+    parts.push(`★${fSrdd.value}+`)
+  }
+  if (fSpf.value || fSpt.value) {
+    parts.push(`${fSpf.value || 1}–${fSpt.value || '∞'}p`)
+  }
+  if (fSto.value) {
+    parts.push('Torrent')
+  }
+  if (fSh.value) {
+    parts.push('Expunged')
+  }
+  return parts.join(' · ')
+})
+
+const effectivePrevUrl = computed(() => {
+  if (props.data.cursorNav.prevUrl) {
+    return props.data.cursorNav.prevUrl
+  }
+  const activeIdx = props.data.numericPages.findIndex((p) => p.active)
+  if (activeIdx > 0) {
+    return props.data.numericPages[activeIdx - 1]?.url || ''
+  }
+  return ''
+})
+
+const effectiveNextUrl = computed(() => {
+  if (props.data.cursorNav.nextUrl) {
+    return props.data.cursorNav.nextUrl
+  }
+  const activeIdx = props.data.numericPages.findIndex((p) => p.active)
+  if (activeIdx >= 0 && activeIdx < props.data.numericPages.length - 1) {
+    return props.data.numericPages[activeIdx + 1]?.url || ''
+  }
+  return ''
+})
+
+const mobilePageButtonLabel = computed(() => {
+  const active = props.data.numericPages.find((p) => p.active)
+  if (active) {
+    return `Pg ${active.label}`
+  }
+  if (props.data.cursorNav.hasJumpSeek) {
+    return i18n.value.jumpSeek
+  }
+  return `${props.data.items.length} ${i18n.value.itemsCount}`
+})
+
+const hasMobilePagerOptions = computed(() => {
+  const c = props.data.cursorNav
+  return Boolean(
+    c.firstUrl ||
+      c.prevUrl ||
+      c.nextUrl ||
+      c.lastUrl ||
+      c.hasJumpSeek ||
+      props.data.numericPages.length > 0
+  )
 })
 
 const headerTitleText = computed(() => {
@@ -684,13 +1662,31 @@ function selectItem(gid: string) {
   selectedGid.value = gid
 }
 
-function toggleSort(key: 'title' | 'category' | 'pages' | 'rating' | 'posted') {
+function handleCardBodyClick(item: EhGalleryCardItem) {
+  if (isMobileBrowse.value || !showInspector.value) {
+    if (!props.data.isTestMode && item.url) {
+      window.location.href = item.url
+    }
+    return
+  }
+  selectItem(item.gid)
+}
+
+function toggleSort(key: Exclude<SortKey, 'none'>) {
   if (sortKey.value === key) {
     sortDir.value = sortDir.value === 'asc' ? 'desc' : 'asc'
   } else {
     sortKey.value = key
     sortDir.value = key === 'pages' || key === 'rating' || key === 'posted' ? 'desc' : 'asc'
   }
+}
+
+function selectMobileSort(key: SortKey) {
+  if (key === 'none') {
+    sortKey.value = 'none'
+    return
+  }
+  toggleSort(key)
 }
 
 function ariaSortFor(key: string): 'ascending' | 'descending' | 'none' {
@@ -736,6 +1732,11 @@ function resetAllFilters() {
   fSft.value = false
 }
 
+function clearAndResubmitFilters() {
+  resetAllFilters()
+  submitSearch()
+}
+
 function setViewMode(mode: 'grid' | 'list') {
   viewMode.value = mode
   PlatformService.storageSet(VIEW_MODE_STORAGE_KEY, mode)
@@ -751,7 +1752,42 @@ function navigateTo(url?: string) {
   }
 }
 
+function buildSeekOrJumpUrl(paramName: 'seek' | 'jump', value: string): string {
+  const base =
+    props.data.cursorNav.nextUrl ||
+    props.data.cursorNav.prevUrl ||
+    props.data.cursorNav.rangeBaseUrl ||
+    window.location.href
+  try {
+    const u = new URL(base, window.location.origin)
+    u.searchParams.delete('seek')
+    u.searchParams.delete('jump')
+    u.searchParams.set(paramName, value)
+    return u.href
+  } catch {
+    return base
+  }
+}
+
+function navigateJump(offset: string) {
+  window.location.href = buildSeekOrJumpUrl('jump', offset)
+}
+
+function navigateSeek() {
+  if (!seekDate.value) return
+  window.location.href = buildSeekOrJumpUrl('seek', seekDate.value)
+}
+
+function applyMobileSearch() {
+  showMobileFilterSheet.value = false
+  submitSearch()
+}
+
 function submitSearch() {
+  const trimmed = query.value.trim()
+  if (trimmed) {
+    saveRecentSearch(trimmed)
+  }
   if (props.data.isTestMode) {
     return
   }
@@ -764,13 +1800,12 @@ function submitSearch() {
   if (fCats.value > 0 && baseUrl.pathname !== '/favorites.php') {
     baseUrl.searchParams.set('f_cats', String(fCats.value))
   }
-  const trimmed = query.value.trim()
   if (trimmed) {
     baseUrl.searchParams.set('f_search', trimmed)
   }
 
   const hasAdv =
-    showAdvanced.value &&
+    (isMobileBrowse.value || showAdvanced.value) &&
     (fSh.value ||
       fSto.value ||
       Number(fSrdd.value) > 0 ||
@@ -795,6 +1830,32 @@ function submitSearch() {
   window.location.href = baseUrl.href
 }
 
+function openFavAction(item: EhGalleryCardItem) {
+  if (isMobileBrowse.value) {
+    favSheetState.gid = item.gid
+    favSheetState.url = item.favPopupUrl
+    favSheetState.initialFavorited = isItemFavorited(item)
+    favSheetState.title = getItemFavoriteTitle(item)
+    favSheetState.visible = true
+    return
+  }
+  openModal(i18n.value.favoritesBtn, item.favPopupUrl)
+}
+
+function openFavFromPeek(item: EhGalleryCardItem) {
+  peekItem.value = null
+  openFavAction(item)
+}
+
+function handleFavSaved(payload: { isFavorited: boolean; folderLabel: string }) {
+  if (favSheetState.gid) {
+    favOverrides[favSheetState.gid] = {
+      isFavorited: payload.isFavorited,
+      title: payload.folderLabel
+    }
+  }
+}
+
 function openModal(title: string, url: string) {
   if (!url || props.data.isTestMode) {
     return
@@ -802,6 +1863,16 @@ function openModal(title: string, url: string) {
   modalState.title = title
   modalState.url = url
   modalState.visible = true
+}
+
+function openModalFromPeek(title: string, url: string) {
+  peekItem.value = null
+  openModal(title, url)
+}
+
+function triggerOriginalUi() {
+  showMobilePrefsSheet.value = false
+  emit('close')
 }
 
 function handleKeyboardShortcuts(e: KeyboardEvent) {
@@ -822,14 +1893,14 @@ function handleKeyboardShortcuts(e: KeyboardEvent) {
     toggleSidebarUser()
   } else if (e.altKey && e.key.toLowerCase() === 'f') {
     e.preventDefault()
-    showFilterBar.value = !showFilterBar.value
+    handleToggleFilterBar()
   } else if (e.altKey && e.key.toLowerCase() === 'i') {
     e.preventDefault()
     toggleInspectorUser()
   } else if (e.key === '[') {
-    navigateTo(props.data.cursorNav.prevUrl)
+    navigateTo(effectivePrevUrl.value)
   } else if (e.key === ']') {
-    navigateTo(props.data.cursorNav.nextUrl)
+    navigateTo(effectiveNextUrl.value)
   } else if (e.key.toLowerCase() === 'w') {
     e.preventDefault()
     emit('close')
@@ -837,13 +1908,27 @@ function handleKeyboardShortcuts(e: KeyboardEvent) {
 }
 
 onMounted(() => {
+  syncResponsivePanes()
+  window.requestAnimationFrame(syncResponsivePanes)
+  if (props.data.search.query.trim()) {
+    saveRecentSearch(props.data.search.query)
+  }
+  if (showMatchedWatchedTagsSection.value && !props.data.isTestMode) {
+    void syncWatchedTagsFromMyTagsIfNeeded().then((s) => {
+      if (s.size > 0) {
+        cachedWatchedSet.value = s
+      }
+    })
+  }
   window.addEventListener('keydown', handleKeyboardShortcuts)
   window.addEventListener('resize', syncResponsivePanes)
+  window.visualViewport?.addEventListener('resize', syncResponsivePanes)
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', handleKeyboardShortcuts)
   window.removeEventListener('resize', syncResponsivePanes)
+  window.visualViewport?.removeEventListener('resize', syncResponsivePanes)
 })
 </script>
 
@@ -852,6 +1937,12 @@ onBeforeUnmount(() => {
 </style>
 
 <style lang="scss" scoped>
+.eh-list-app {
+  @media (max-width: 767px) {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+}
+
 .mj-scopebar {
   width: 100%;
   padding: 5px 10px;
@@ -893,11 +1984,6 @@ onBeforeUnmount(() => {
     align-items: center;
     gap: 4px;
 
-    @media (pointer: coarse) {
-      height: 26px;
-      padding: 0 8px;
-    }
-
     &:hover {
       background: var(--mj-fill);
       color: var(--mj-label);
@@ -908,23 +1994,6 @@ onBeforeUnmount(() => {
       border-color: var(--mj-control-border);
       color: var(--mj-label);
       font-weight: 600;
-    }
-
-    > .cat-dot {
-      width: 5px;
-      height: 5px;
-      border-radius: 1px;
-      background: var(--mj-gray);
-
-      &.ct2 { background: var(--mj-red); opacity: 0.72; }
-      &.ct3 { background: var(--mj-orange); opacity: 0.75; }
-      &.ct4 { background: var(--mj-yellow); opacity: 0.78; }
-      &.ct5 { background: var(--mj-green); opacity: 0.72; }
-      &.ct6 { background: var(--mj-blue); opacity: 0.72; }
-      &.ct7 { background: var(--mj-purple); opacity: 0.72; }
-      &.ct8 { background: var(--mj-pink); opacity: 0.72; }
-      &.ct9 { background: var(--mj-gray); opacity: 0.9; }
-      &.cta { background: var(--mj-brown); opacity: 0.85; }
     }
   }
 
@@ -947,6 +2016,111 @@ onBeforeUnmount(() => {
     font-family: var(--mj-font-mono);
     font-size: 10px;
     color: var(--mj-label-2);
+  }
+}
+
+.cat-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 1.5px;
+  flex-shrink: 0;
+  background: var(--mj-gray);
+
+  &.ct2 { background: var(--mj-red); opacity: 0.78; }
+  &.ct3 { background: var(--mj-orange); opacity: 0.8; }
+  &.ct4 { background: var(--mj-yellow); opacity: 0.82; }
+  &.ct5 { background: var(--mj-green); opacity: 0.78; }
+  &.ct6 { background: var(--mj-blue); opacity: 0.78; }
+  &.ct7 { background: var(--mj-purple); opacity: 0.78; }
+  &.ct8 { background: var(--mj-pink); opacity: 0.78; }
+  &.ct9 { background: var(--mj-gray); opacity: 0.9; }
+  &.cta { background: var(--mj-brown); opacity: 0.88; }
+}
+
+.mob-fav-strip {
+  width: 100%;
+  height: 36px;
+  padding: 0 8px;
+  border-top: 1px solid var(--mj-separator);
+  background: var(--mj-mat-titlebar);
+  overflow-x: auto;
+  scrollbar-width: none;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+
+  > .mob-fav-chip {
+    flex-shrink: 0;
+    height: 24px;
+    padding: 0 8px;
+    border-radius: 4px;
+    border: 0.5px solid var(--mj-separator);
+    background: var(--mj-fill);
+    color: var(--mj-label);
+    font-size: 11px;
+    white-space: nowrap;
+    display: inline-flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 4px;
+
+    &[aria-pressed="true"] {
+      background: var(--mj-selection-bg);
+      color: var(--mj-accent-fg);
+      border-color: transparent;
+      font-weight: 600;
+    }
+
+    > .folder-num {
+      font-family: var(--mj-font-mono);
+      font-size: 10px;
+      opacity: 0.8;
+    }
+  }
+}
+
+.mob-active-filter-bar {
+  width: 100%;
+  min-height: 32px;
+  padding: 3px 8px;
+  border-bottom: 0.5px solid var(--mj-separator);
+  background: var(--mj-header-bg);
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+
+  > .mob-filter-summary-btn {
+    flex: 1;
+    min-width: 0;
+    height: 26px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--mj-label-2);
+    font: 500 11.5px/1.2 var(--mj-font);
+    text-align: left;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+  }
+
+  > .mob-filter-clear-btn {
+    height: 24px;
+    padding: 0 8px;
+    font-size: 11px;
+    flex-shrink: 0;
   }
 }
 
@@ -1019,10 +2193,6 @@ onBeforeUnmount(() => {
       align-items: center;
       gap: 6px;
 
-      @media (pointer: coarse) {
-        height: 28px;
-      }
-
       &:hover:not([aria-selected="true"]) {
         background: var(--mj-fill);
       }
@@ -1044,7 +2214,7 @@ onBeforeUnmount(() => {
   flex-direction: column;
 
   > .content-subhead {
-    padding: 5px 10px;
+    padding: 4px 10px;
     border-bottom: 1px solid var(--mj-separator);
     background: var(--mj-header-bg);
     display: flex;
@@ -1056,7 +2226,7 @@ onBeforeUnmount(() => {
 
     > .subhead-title {
       margin: 0;
-      font: 600 12.5px/1.3 var(--mj-font);
+      font: 600 12px/1.3 var(--mj-font);
       color: var(--mj-label);
     }
 
@@ -1257,6 +2427,13 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: center;
 
+  &.mob-row-btn {
+    min-width: 30px;
+    height: 30px;
+    font-size: 14px;
+    border-radius: 5px;
+  }
+
   &.favorited {
     color: var(--mj-red);
   }
@@ -1273,9 +2450,10 @@ onBeforeUnmount(() => {
   }
 
   > .gallery-row-card {
-    padding: 5px 8px;
+    padding: 6px 8px;
     border-bottom: 0.5px solid var(--mj-separator);
     background: var(--mj-row-bg);
+    cursor: pointer;
     display: flex;
     flex-direction: row;
     align-items: center;
@@ -1285,9 +2463,13 @@ onBeforeUnmount(() => {
       background: var(--mj-row-alt-bg);
     }
 
+    &:active {
+      background: var(--mj-fill);
+    }
+
     > .row-cover-link {
-      width: 38px;
-      height: 54px;
+      width: 42px;
+      height: 58px;
       flex-shrink: 0;
       border-radius: 3px;
       overflow: hidden;
@@ -1364,6 +2546,7 @@ onBeforeUnmount(() => {
       display: flex;
       flex-direction: column;
       align-items: center;
+      gap: 4px;
     }
   }
 }
@@ -1371,7 +2554,7 @@ onBeforeUnmount(() => {
 /* View 2: High-Density Contact-Sheet Grid */
 .gallery-grid {
   width: 100%;
-  padding: 8px;
+  padding: 6px;
   display: flex;
   flex-direction: row;
   flex-wrap: wrap;
@@ -1383,15 +2566,16 @@ onBeforeUnmount(() => {
   }
 
   > .gallery-card {
-    width: calc((100% - 12px) / 3);
+    width: calc((100% - 8px) / 2);
     background: var(--mj-row-bg);
     border: 0.5px solid var(--mj-separator);
     border-radius: 4px;
     overflow: hidden;
+    cursor: pointer;
     display: flex;
     flex-direction: column;
 
-    @media (min-width: 600px) {
+    @media (min-width: 768px) {
       width: calc((100% - 24px) / 4);
     }
 
@@ -1408,7 +2592,8 @@ onBeforeUnmount(() => {
       box-shadow: 0 0 0 1px var(--mj-accent);
     }
 
-    > .card-cover-link {
+    > .card-cover-frame {
+      position: relative;
       width: 100%;
       aspect-ratio: 5 / 7;
       background: var(--mj-under-page-bg);
@@ -1416,22 +2601,50 @@ onBeforeUnmount(() => {
       display: flex;
       flex-direction: column;
 
-      > .card-cover-img {
+      > .card-cover-link {
         width: 100%;
         height: 100%;
-        object-fit: cover;
-        display: block;
+        display: flex;
+        flex-direction: column;
+
+        > .card-cover-img {
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+          display: block;
+        }
+
+        > .card-cover-placeholder {
+          width: 100%;
+          height: 100%;
+          display: flex;
+          flex-direction: row;
+          align-items: center;
+          justify-content: center;
+          font-size: 11px;
+          color: var(--mj-label-3);
+        }
       }
 
-      > .card-cover-placeholder {
-        width: 100%;
-        height: 100%;
+      > .card-peek-btn {
+        position: absolute;
+        top: 4px;
+        right: 4px;
+        width: 26px;
+        height: 24px;
+        border: 0.5px solid rgba(255, 255, 255, 0.22);
+        border-radius: 4px;
+        background: rgba(30, 30, 30, 0.72);
+        color: rgba(255, 255, 255, 0.92);
+        font-size: 13px;
+        font-weight: 700;
+        line-height: 1;
+        padding: 0;
+        cursor: pointer;
         display: flex;
         flex-direction: row;
         align-items: center;
         justify-content: center;
-        font-size: 11px;
-        color: var(--mj-label-3);
       }
     }
 
@@ -1476,10 +2689,100 @@ onBeforeUnmount(() => {
       }
     }
   }
+
+  @media (max-width: 767px) {
+    gap: 8px;
+
+    &.mob-grid-cols-1 > .gallery-card {
+      width: 100%;
+    }
+
+    &.mob-grid-cols-2 > .gallery-card {
+      width: calc((100% - 8px) / 2);
+    }
+
+    &.mob-grid-cols-3 > .gallery-card {
+      width: calc((100% - 16px) / 3);
+    }
+
+    &.mob-grid-cols-4 > .gallery-card {
+      width: calc((100% - 24px) / 4);
+    }
+  }
+}
+
+.mj-star {
+  color: var(--mj-star-yellow);
+}
+
+.tag-accent-dot {
+  width: 5.5px;
+  height: 5.5px;
+  border-radius: 50%;
+  background: var(--mj-tag-accent-dot);
+  flex-shrink: 0;
+}
+
+.matched-watched-tags {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 5px;
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--mj-tag-prominent);
+
+  &.table-matched-tags {
+    max-width: 240px;
+    overflow: hidden;
+    flex-wrap: nowrap;
+  }
+
+  > .matched-tag-text {
+    max-width: 100%;
+    padding: 1px 5px;
+    border-radius: 3px;
+    background: var(--mj-fill);
+    color: var(--mj-tag-prominent);
+    text-decoration: none;
+    white-space: nowrap;
+    overflow: hidden;
+    display: inline-flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 4px;
+
+    > .tag-label-span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    &:hover {
+      background: var(--mj-fill-strong);
+    }
+  }
+}
+
+.eh-list-app[data-section="watched"],
+.eh-list-app[data-section="popular"],
+.eh-list-app[data-section="favorites"] {
+  .mj-tag-chip {
+    color: var(--mj-tag-prominent);
+    border-color: var(--mj-control-border);
+    opacity: 1;
+  }
+
+  .mob-peek-tag {
+    color: var(--mj-tag-prominent);
+    opacity: 1;
+  }
 }
 
 .mj-tag-chip {
-  padding: 0 4px;
+  padding: 0 5px;
   border-radius: 3px;
   border: 0.5px solid var(--mj-separator);
   background: var(--mj-fill);
@@ -1487,6 +2790,10 @@ onBeforeUnmount(() => {
   font-size: 10px;
   line-height: 1.45;
   white-space: nowrap;
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 3.5px;
 
   &.gtl {
     border-style: dashed;
@@ -1503,7 +2810,7 @@ onBeforeUnmount(() => {
   }
 }
 
-/* Right Inspector Pane */
+/* Desktop Right Inspector Pane */
 .mj-inspector {
   display: none;
   width: 224px;
@@ -1517,6 +2824,7 @@ onBeforeUnmount(() => {
 
   @media (min-width: 980px) {
     display: flex;
+    flex-direction: column;
   }
 
   > .insp-header {
@@ -1613,6 +2921,692 @@ onBeforeUnmount(() => {
       gap: 3px;
     }
   }
+}
+
+/* Mobile Sticky Bottom Chrome (Favorites Strip + Dock) */
+.mob-bottom-chrome {
+  position: sticky;
+  bottom: 0;
+  z-index: 42;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Mobile Thumb-Zone Sticky Bottom Dock */
+.mob-bottom-dock {
+  width: 100%;
+  padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--mj-separator);
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+
+  > .dock-search-bar {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 36px;
+    padding: 0 8px;
+    border-radius: 6px;
+    border: 0.5px solid var(--mj-field-border);
+    background: var(--mj-field-bg);
+    color: var(--mj-label);
+    font: 400 13px/1 var(--mj-font);
+    cursor: pointer;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 5px;
+
+    > .dock-search-glass {
+      flex-shrink: 0;
+      color: var(--mj-label-2);
+    }
+
+    > .dock-search-text {
+      flex: 1;
+      min-width: 0;
+      text-align: left;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+
+      &.placeholder {
+        color: var(--mj-placeholder);
+      }
+    }
+
+    > .dock-filter-badge {
+      flex-shrink: 0;
+      padding: 1px 4px;
+      border-radius: 3px;
+      border: 0.5px solid var(--mj-separator);
+      background: var(--mj-fill);
+      color: var(--mj-label-2);
+      font: 600 10px/1.2 var(--mj-font-mono);
+    }
+
+    > .dock-filter-dot {
+      flex-shrink: 0;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--mj-accent);
+    }
+  }
+
+  > .dock-btn {
+    height: 36px;
+    padding: 0 8px;
+    flex-shrink: 0;
+
+    &.dock-sections {
+      max-width: 84px;
+      font-size: 12px;
+
+      > .dock-btn-text {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+    }
+
+    &.dock-prefs {
+      width: 36px;
+      padding: 0;
+      font-size: 16px;
+    }
+  }
+
+  > .dock-nav-seg {
+    height: 36px;
+    flex-shrink: 0;
+
+    > .nav-seg-cell {
+      width: 31px;
+      height: 100%;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: var(--mj-label);
+      font: 600 15px/1 var(--mj-font);
+      cursor: pointer;
+      display: inline-flex;
+      flex-direction: row;
+      align-items: center;
+      justify-content: center;
+
+      &.jump-icon-btn {
+        width: 34px;
+      }
+
+      & + .nav-seg-cell {
+        border-inline-start: 1px solid var(--mj-separator);
+      }
+
+      &.disabled,
+      &:disabled {
+        opacity: 0.35;
+        pointer-events: none;
+      }
+    }
+  }
+
+  &.hand-left {
+    > .dock-nav-seg {
+      order: -1;
+    }
+  }
+}
+
+.mob-filter-footer-stack {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  > .mob-recent-searches {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+
+    > .recent-head {
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+
+      > .recent-title {
+        font: 700 10.5px/1.2 var(--mj-font);
+        color: var(--mj-label-2);
+        text-transform: uppercase;
+        letter-spacing: 0.02em;
+      }
+
+      > .recent-clear-btn {
+        border: 0;
+        padding: 0;
+        background: transparent;
+        color: var(--mj-label-2);
+        font: 500 11px/1.2 var(--mj-font);
+        cursor: pointer;
+
+        &:hover {
+          color: var(--mj-label);
+        }
+      }
+    }
+
+    > .mob-recent-chips {
+      width: 100%;
+      overflow-x: auto;
+      scrollbar-width: none;
+      display: flex;
+      flex-direction: row;
+      flex-wrap: nowrap;
+      align-items: center;
+      gap: 5px;
+
+      &::-webkit-scrollbar {
+        display: none;
+      }
+
+      > .recent-chip {
+        flex-shrink: 0;
+        height: 24px;
+        border-radius: 4px;
+        border: 0.5px solid var(--mj-separator);
+        background: var(--mj-fill);
+        display: inline-flex;
+        flex-direction: row;
+        align-items: center;
+        overflow: hidden;
+
+        > .recent-chip-btn {
+          height: 100%;
+          max-width: 160px;
+          padding: 0 7px;
+          border: 0;
+          background: transparent;
+          color: var(--mj-label);
+          font: 500 11px/1 var(--mj-font);
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+          cursor: pointer;
+        }
+
+        > .recent-chip-del {
+          height: 100%;
+          width: 20px;
+          padding: 0;
+          border: 0;
+          border-left: 0.5px solid var(--mj-separator);
+          background: transparent;
+          color: var(--mj-label-2);
+          font-size: 12px;
+          line-height: 1;
+          cursor: pointer;
+          display: inline-flex;
+          flex-direction: row;
+          align-items: center;
+          justify-content: center;
+        }
+      }
+    }
+  }
+
+  > .mob-bottom-search-box {
+    position: relative;
+    width: 100%;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+
+    > .search-glass {
+      position: absolute;
+      left: 10px;
+      color: var(--mj-label-2);
+      pointer-events: none;
+    }
+
+    > .mob-bottom-search-input {
+      width: 100%;
+      height: 38px;
+      border-radius: 6px;
+      padding: 0 30px 0 30px;
+      font-size: 16px;
+      -webkit-appearance: none;
+    }
+
+    > .search-clear {
+      position: absolute;
+      right: 7px;
+      width: 22px;
+      height: 22px;
+      border: 0;
+      border-radius: 50%;
+      background: var(--mj-label-3);
+      color: var(--mj-window-bg);
+      font-size: 13px;
+      line-height: 1;
+      padding: 0;
+      cursor: pointer;
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      justify-content: center;
+    }
+  }
+
+  > .mob-bottom-search-btns {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+  }
+}
+
+/* Mobile Sheets Content */
+.mob-sheet-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  > .mob-section-top {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+
+    > .mob-sec-mini-actions {
+      display: flex;
+      flex-direction: row;
+      gap: 6px;
+    }
+  }
+}
+
+.mob-sec-heading {
+  font: 700 11.5px/1.2 var(--mj-font);
+  color: var(--mj-label-2);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.mob-sheet-input {
+  width: 100%;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 5px;
+  font-size: 16px;
+}
+
+.mob-cat-grid {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 6px;
+
+  > .mob-cat-btn {
+    width: calc((100% - 6px) / 2);
+    height: 36px;
+    padding: 0 10px;
+    border-radius: 5px;
+    border: 0.5px solid var(--mj-separator);
+    background: var(--mj-row-alt-bg);
+    color: var(--mj-label-2);
+    font: 500 12.5px/1 var(--mj-font);
+    cursor: pointer;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 7px;
+
+    &[aria-pressed="true"] {
+      background: var(--mj-fill-strong);
+      border-color: var(--mj-control-border);
+      color: var(--mj-label);
+      font-weight: 600;
+    }
+
+    > .cat-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+}
+
+.mob-rating-seg,
+.mob-full-seg {
+  width: 100%;
+  height: 34px;
+
+  > button {
+    flex: 1;
+    font-size: 12px;
+  }
+}
+
+.mob-range-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+
+  > .mob-sheet-input {
+    flex: 1;
+    min-width: 0;
+  }
+
+  > .range-dash {
+    color: var(--mj-label-2);
+  }
+}
+
+.mob-check-list {
+  border: 0.5px solid var(--mj-separator);
+  border-radius: 5px;
+  background: var(--mj-row-alt-bg);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+
+  > .mob-check-row {
+    min-height: 40px;
+    padding: 6px 10px;
+    font-size: 13px;
+    color: var(--mj-label);
+    border-bottom: 0.5px solid var(--mj-separator);
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    cursor: pointer;
+
+    &:last-child {
+      border-bottom: 0;
+    }
+
+    > .mob-checkbox {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--mj-accent);
+      margin: 0;
+    }
+  }
+}
+
+.mob-footer-btn {
+  height: 38px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+
+.mob-footer-primary {
+  flex: 1;
+  height: 38px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.mob-nav-list {
+  border: 0.5px solid var(--mj-separator);
+  border-radius: 5px;
+  background: var(--mj-row-alt-bg);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+
+  > .mob-nav-row {
+    min-height: 42px;
+    padding: 8px 12px;
+    font: 500 13.5px/1.2 var(--mj-font);
+    color: var(--mj-label);
+    border-bottom: 0.5px solid var(--mj-separator);
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+
+    &:last-child {
+      border-bottom: 0;
+    }
+
+    &.active {
+      background: var(--mj-selection-bg);
+      color: var(--mj-accent-fg);
+      font-weight: 600;
+    }
+
+    > .row-arrow {
+      font-size: 15px;
+      opacity: 0.65;
+    }
+  }
+}
+
+.mob-pager-endpoints {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 6px;
+
+  > .mob-page-btn {
+    flex: 1 0 22%;
+    height: 36px;
+  }
+}
+
+.mob-jump-grid {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 6px;
+
+  > .mob-jump-chip {
+    width: calc((100% - 18px) / 4);
+    height: 36px;
+  }
+}
+
+.mob-seek-date-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+
+  > .mob-sheet-input {
+    flex: 1;
+    min-width: 0;
+  }
+
+  > .mob-seek-apply {
+    height: 36px;
+    padding: 0 14px;
+    flex-shrink: 0;
+  }
+}
+
+.mob-num-pages {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 6px;
+
+  > .mob-num-btn {
+    min-width: 40px;
+    height: 34px;
+    flex: 1 0 auto;
+
+    &.disabled {
+      opacity: 0.4;
+      pointer-events: none;
+    }
+  }
+}
+
+.mob-peek-hero {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 10px;
+
+  > .peek-cover-box {
+    width: 82px;
+    flex-shrink: 0;
+    aspect-ratio: 5 / 7;
+    border-radius: 3px;
+    overflow: hidden;
+    border: 0.5px solid var(--mj-separator);
+    background: var(--mj-under-page-bg);
+    display: flex;
+    flex-direction: column;
+
+    > .peek-cover-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+  }
+
+  > .peek-info-col {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+
+    > .peek-badge-line {
+      display: flex;
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--mj-label-2);
+
+      > .mono-meta {
+        font-family: var(--mj-font-mono);
+      }
+    }
+
+    > .peek-title {
+      font: 700 13.5px/1.3 var(--mj-font);
+      color: var(--mj-label);
+      overflow-wrap: anywhere;
+    }
+
+    > .peek-submeta {
+      display: flex;
+      flex-direction: row;
+      flex-wrap: wrap;
+      gap: 4px 8px;
+      font-size: 11.5px;
+      color: var(--mj-label-2);
+
+      > .peek-uploader {
+        text-decoration: underline;
+      }
+    }
+  }
+}
+
+.mob-peek-tags {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 5px;
+
+  > .mob-peek-tag {
+    padding: 4px 8px;
+    border-radius: 4px;
+    border: 0.5px solid var(--mj-separator);
+    background: var(--mj-fill);
+    color: var(--mj-label);
+    font-size: 11.5px;
+    line-height: 1.25;
+
+    &.gtl {
+      border-style: dashed;
+      opacity: 0.88;
+    }
+
+    &.gtw {
+      border-style: dotted;
+      opacity: 0.72;
+    }
+  }
+}
+
+.mob-sort-grid {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 6px;
+
+  > .mob-sort-btn {
+    flex: 1 0 30%;
+    height: 36px;
+    gap: 4px;
+
+    &.active {
+      background: var(--mj-selection-bg);
+      color: var(--mj-accent-fg);
+      border-color: transparent;
+      font-weight: 600;
+    }
+
+    > .sort-dir {
+      font-size: 10px;
+    }
+  }
+}
+
+.mob-accent-swatches {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+
+  > .accent-swatch {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    padding: 0;
+    cursor: pointer;
+
+    &.acc-graphite { background: #8c8c8c; }
+    &.acc-blue { background: #007aff; }
+    &.acc-purple { background: #af52de; }
+    &.acc-pink { background: #ff2d55; }
+    &.acc-red { background: #ff3b30; }
+    &.acc-orange { background: #ff9500; }
+    &.acc-yellow { background: #ffcc00; }
+    &.acc-green { background: #28cd41; }
+
+    &.active {
+      border-color: var(--mj-label);
+      box-shadow: 0 0 0 2px var(--mj-content-bg) inset;
+    }
+  }
+}
+
+.mob-original-btn {
+  width: 100%;
+  height: 38px;
+  font-size: 13px;
+  font-weight: 500;
 }
 
 .toplist-boards {

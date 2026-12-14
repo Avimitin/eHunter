@@ -1,5 +1,5 @@
 <template>
-    <div class="album-scroll-view">
+    <div class="album-scroll-view" @click.self="onPageTap">
         <div class="preload">
             <div class="preload-item" v-for="i of computedVolPreloadPageIndexList" :key="`preload-${i}`">
                 <PageView :active="true" :index="i" />
@@ -15,7 +15,7 @@
             @topIn="handleTopIn"
             :listen-scroll="true"
             @topLeave="handleTopLeave">
-            <h1>{{ store.albumTitle }}</h1>
+            <h1 @click="onPageTap">{{ store.albumTitle }}</h1>
             <Pagination v-if="computedVolumeSum > 1" class="top-pagination" :cur-index="computedCurVolNo - 1"
                 :page-sum="computedVolumeSum" @change="selectVol" />
             <div class="page-container" ref="pageContainers" v-for="i of computedVolPageIndexList"
@@ -262,7 +262,7 @@ function selectVol(volIndex: number) {
         >.scroll-view {
             h1 {
                 font-size: 15px;
-                margin-top: calc(48px + var(--ehunter-safe-top, 0px));
+                margin-top: calc(14px + var(--ehunter-safe-top, 0px));
                 padding: 8px 14px;
                 line-height: 1.35;
             }

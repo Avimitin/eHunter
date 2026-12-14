@@ -136,18 +136,27 @@ export class EHAlbumServiceImpl implements AlbumService {
         )
       )
 
+      // Seed the initially active page immediately from current document HTML
+      const initialImgPage = this.imgPageInfos[this.curPageIndex]
+      if (initialImgPage && !initialImgPage.src) {
+        try {
+          initialImgPage.src = this.imgHtmlParser.getImgUrl()
+          initialImgPage.preciseHeightOfWidth = this.imgHtmlParser.getPreciseHeightOfWidth()
+        } catch {
+          // Will fetch on demand in getImgSrc
+        }
+      }
+
       // Generate thumbnail info from imgPageInfos
-      this.thumbInfos = this.imgPageInfos.map((imgPageInfo, index) => {
-        // If thumbStyle exists, use it (new layout with sprite backgrounds)
+      this.thumbInfos = this.imgPageInfos.map((imgPageInfo) => {
+        // If thumbStyle exists, use it (sprite backgrounds)
         if (imgPageInfo.thumbStyle) {
-          // Extract src URL and offset from thumbStyle
-          // Format: "background:transparent url(https://...) -0px 0 no-repeat"
           const urlMatch = imgPageInfo.thumbStyle.match(/url\(([^)]+)\)/)
           const offsetMatch = imgPageInfo.thumbStyle.match(/-(\d+)px/)
-          
-          const src = urlMatch ? urlMatch[1] : ''
+
+          const src = urlMatch ? urlMatch[1].replace(/^['"]|['"]$/g, '') : ''
           const offset = offsetMatch ? parseInt(offsetMatch[1], 10) : 0
-          
+
           return {
             id: imgPageInfo.id,
             src: src,
@@ -158,10 +167,10 @@ export class EHAlbumServiceImpl implements AlbumService {
             offset: offset
           }
         } else {
-          // Old layout or fallback
+          // Large (.gdtl) image thumbnail or fallback
           return {
             id: imgPageInfo.id,
-            src: '',
+            src: imgPageInfo.thumbImgSrc || '',
             mode: ThumbMode.IMG,
             height: imgPageInfo.thumbHeight || 0,
             width: imgPageInfo.thumbWidth || 0
