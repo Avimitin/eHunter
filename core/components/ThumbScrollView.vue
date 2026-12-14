@@ -340,9 +340,9 @@ watch(() => store.curViewIndex, (newVal) => {
         flex-direction: row;
         align-items: center;
         justify-content: center;
-        border: 1px solid rgba(255, 255, 255, 0.4);
-        border-radius: 999px;
-        background: rgba(0, 0, 0, 0.45);
+        border: 0.5px solid rgba(255, 255, 255, 0.28);
+        border-radius: 5px;
+        background: rgba(32, 32, 32, 0.75);
         color: rgba(255, 255, 255, 0.92);
         width: 32px;
         height: 32px;

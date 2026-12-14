@@ -20,6 +20,26 @@
                         <section ref="contentRef" class="ehunter-content" @scroll="onContentScroll">
                             <article ref="generalRef" class="ehunter-group" data-category="general">
                                 <h4>{{ i18n.settingsGeneral }}</h4>
+                                <div class="ehunter-row">
+                                    <div class="ehunter-label-block">
+                                        <span class="ehunter-label">{{ i18n.appearance }}</span>
+                                    </div>
+                                    <DropOption
+                                        :list="appearanceDropList"
+                                        :cur-val="mojaveState.appearance"
+                                        :format-cur-val-by-list="true"
+                                        @change="(val) => setMojaveAppearance(val)" />
+                                </div>
+                                <div class="ehunter-row">
+                                    <div class="ehunter-label-block">
+                                        <span class="ehunter-label">{{ i18n.accentColor }}</span>
+                                    </div>
+                                    <DropOption
+                                        :list="accentDropList"
+                                        :cur-val="mojaveState.accent"
+                                        :format-cur-val-by-list="true"
+                                        @change="(val) => setMojaveAccent(val)" />
+                                </div>
                                 <div class="ehunter-row" v-for="fieldId in dialogGeneralFieldIds" :key="fieldId">
                                     <div class="ehunter-label-block">
                                         <span class="ehunter-label">{{ fieldLabel(fieldId) }}</span>
@@ -272,8 +292,20 @@ import NumDropOption from './widget/NumDropOption.vue'
 import SimpleSwitch from './widget/SimpleSwitch.vue'
 import SimpleDialog from './widget/SimpleDialog.vue'
 import { i18n } from '../store/i18n'
+import { MOJAVE_ACCENTS, mojaveState, setMojaveAccent, setMojaveAppearance } from '../store/mojaveTheme'
 import { store, storeAction, settingsCategories, quickSettingOptions, settingFieldMap, shortcutActionDefinitions, shortcutKeyCandidates, type ShortcutActionId } from '../store/app'
 import { getFieldValue, setFieldValue, getDropList, getNumList, getNumSuffix, getDialogFieldIds } from '../store/settingFieldRuntime'
+
+const appearanceDropList = [
+    { i18nKey: 'appearanceAuto', val: 'auto' },
+    { i18nKey: 'appearanceLight', val: 'light' },
+    { i18nKey: 'appearanceDark', val: 'dark' },
+]
+
+const accentDropList = MOJAVE_ACCENTS.map(acc => ({
+    name: acc.charAt(0).toUpperCase() + acc.slice(1),
+    val: acc,
+}))
 
 const contentRef = ref<HTMLElement | null>(null)
 const generalRef = ref<HTMLElement | null>(null)
@@ -627,23 +659,23 @@ onUnmounted(() => {
         radial-gradient(1200px 700px at 12% 8%, rgba(132, 176, 255, 0.24), rgba(132, 176, 255, 0) 58%),
         radial-gradient(1000px 600px at 100% 100%, rgba(82, 205, 186, 0.2), rgba(82, 205, 186, 0) 55%),
         rgba(16, 24, 39, 0.46);
-    backdrop-filter: blur(6px);
+    backdrop-filter: blur(4px);
     z-index: 10020;
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 24px;
+    padding: 20px;
 
     > .ehunter-panel {
         position: relative;
-        width: min(980px, 100%);
-        height: min(740px, 100%);
-        border-radius: 18px;
+        width: min(860px, 100%);
+        height: min(640px, 100%);
+        border-radius: var(--mj-radius-window, 5px);
         overflow: hidden;
-        background: linear-gradient(180deg, #f8fbff 0%, #f2f6fd 100%);
-        box-shadow:
-            0 28px 70px rgba(6, 19, 38, 0.35),
-            inset 0 1px 0 rgba(255, 255, 255, 0.7);
+        background: var(--mj-window-bg, #323232);
+        border: 0.5px solid var(--mj-separator, rgba(255, 255, 255, 0.14));
+        box-shadow: var(--mj-window-shadow);
+        color: var(--mj-label);
         display: flex;
         flex-direction: column;
 
@@ -652,48 +684,38 @@ onUnmounted(() => {
             align-items: center;
             flex-direction: row;
             justify-content: flex-start;
-            padding: 14px 56px 14px 20px;
-            border-bottom: 1px solid rgba(78, 102, 146, 0.18);
-            background: rgba(255, 255, 255, 0.82);
+            padding: 8px 44px 8px 14px;
+            border-bottom: 1px solid var(--mj-separator);
+            background: var(--mj-mat-titlebar);
 
             > h3 {
                 margin: 0;
-                font-size: 19px;
-                color: #1e304f;
+                font-size: 13px;
+                color: var(--mj-label);
                 font-weight: 700;
-                letter-spacing: 0.2px;
             }
 
             > .ehunter-close-btn {
                 position: absolute;
-                right: 14px;
-                top: 12px;
+                right: 10px;
+                top: 6px;
                 z-index: 2;
-                width: 36px;
-                height: 36px;
-                border-radius: 50%;
-                border: none;
-                color: #4a6fa5;
-                background: rgba(255, 255, 255, 0.9);
+                width: 24px;
+                height: 24px;
+                border-radius: 5px;
+                border: 0.5px solid var(--mj-control-border);
+                color: var(--mj-label);
+                background: var(--mj-control-bg);
                 cursor: pointer;
-                font-size: 20px;
+                font-size: 15px;
                 line-height: 1;
                 display: flex;
                 flex-direction: row;
                 align-items: center;
                 justify-content: center;
-                transition: all 0.24s cubic-bezier(0.4, 0, 0.2, 1);
-                box-shadow: 0 2px 8px rgba(26, 45, 78, 0.12);
 
                 &:hover {
-                    background: rgba(235, 243, 255, 1);
-                    color: #2d5a9e;
-                    transform: scale(1.08);
-                    box-shadow: 0 4px 12px rgba(31, 68, 125, 0.18);
-                }
-
-                &:active {
-                    transform: scale(0.96);
+                    background: var(--mj-fill-strong);
                 }
             }
         }
@@ -704,37 +726,34 @@ onUnmounted(() => {
             display: flex;
 
             > .ehunter-left-nav {
-                margin: 0px;
-                width: 210px;
-                padding: 14px 10px;
+                margin: 0;
+                width: 176px;
+                padding: 6px 0;
                 display: flex;
                 flex-direction: column;
-                gap: 8px;
-                border-right: 1px solid rgba(88, 113, 158, 0.16);
-                background: linear-gradient(180deg, rgba(255, 255, 255, 0.78), rgba(245, 250, 255, 0.72));
+                gap: 1px;
+                border-right: 1px solid var(--mj-separator);
+                background: var(--mj-mat-sidebar-opaque);
 
                 > .ehunter-category {
                     border: none;
                     background: transparent;
                     text-align: left;
-                    border-radius: 11px;
-                    font-size: 14px;
-                    color: #4a5f84;
-                    padding: 10px 12px;
-                    transition: all 0.2s ease;
+                    border-radius: 0;
+                    font-size: 12.5px;
+                    color: var(--mj-label);
+                    padding: 5px 12px;
                     cursor: pointer;
-                    font-weight: 500;
+                    font-weight: 400;
 
                     &:hover {
-                        background: rgba(208, 225, 255, 0.55);
-                        color: #2b4f86;
+                        background: var(--mj-fill);
                     }
 
                     &.ehunter-active {
-                        background: #dff3e5;
-                        color: #2a6142;
-                        font-weight: 700;
-                        box-shadow: inset 0 0 0 1px #8cc5a0;
+                        background: var(--mj-selection-bg);
+                        color: var(--mj-accent-fg);
+                        font-weight: 600;
                     }
                 }
             }
@@ -745,23 +764,23 @@ onUnmounted(() => {
                 min-height: 0;
                 overflow: auto;
                 display: block;
-                padding: 16px 18px;
+                padding: 12px 14px;
+                background: var(--mj-content-bg);
                 scroll-behavior: smooth;
 
                 > .ehunter-group {
                     display: block;
-                    scroll-margin-top: 12px;
-                    padding: 14px;
-                    border: 1px solid rgba(92, 119, 163, 0.18);
-                    border-radius: 14px;
-                    margin-bottom: 12px;
-                    background: rgba(255, 255, 255, 0.82);
-                    box-shadow: 0 8px 24px rgba(26, 45, 78, 0.08);
+                    scroll-margin-top: 10px;
+                    padding: 10px 12px;
+                    border: 1px solid var(--mj-separator);
+                    border-radius: 5px;
+                    margin-bottom: 10px;
+                    background: var(--mj-fill);
 
                     > h4 {
-                        margin: 0 0 12px;
-                        font-size: 16px;
-                        color: #233e67;
+                        margin: 0 0 8px;
+                        font-size: 12.5px;
+                        color: var(--mj-label);
                         font-weight: 700;
                     }
 
@@ -770,14 +789,14 @@ onUnmounted(() => {
                         flex-direction: row;
                         align-items: flex-start;
                         justify-content: space-between;
-                        gap: 12px;
-                        margin: 8px 0;
-                        color: #2f415d;
-                        min-height: 42px;
-                        padding: 6px 0;
+                        gap: 10px;
+                        margin: 4px 0;
+                        color: var(--mj-label);
+                        min-height: 32px;
+                        padding: 4px 0;
 
                         &:not(:last-child) {
-                            border-bottom: 1px dashed rgba(128, 150, 186, 0.2);
+                            border-bottom: 0.5px solid var(--mj-separator);
                         }
 
                         > .ehunter-label-block {
@@ -789,8 +808,8 @@ onUnmounted(() => {
                             gap: 2px;
 
                             > .ehunter-label {
-                                font-size: 14px;
-                                color: #2f466d;
+                                font-size: 12.5px;
+                                color: var(--mj-label);
                                 font-weight: 500;
                             }
 
@@ -798,7 +817,7 @@ onUnmounted(() => {
                                 margin: 0;
                                 font-size: 11px;
                                 line-height: 1.3;
-                                color: #7a879c;
+                                color: var(--mj-label-2);
                                 white-space: normal;
                                 overflow-wrap: anywhere;
                                 word-break: break-word;
@@ -806,10 +825,10 @@ onUnmounted(() => {
                         }
 
                         > .ehunter-label {
-                            font-size: 14px;
-                            color: #2f466d;
+                            font-size: 12.5px;
+                            color: var(--mj-label);
                             font-weight: 500;
-                            min-width: 120px;
+                            min-width: 110px;
                             flex-shrink: 0;
                         }
 
@@ -818,47 +837,45 @@ onUnmounted(() => {
                         }
 
                         > .ehunter-value {
-                            font-size: 13px;
-                            color: #476088;
+                            font-size: 12px;
+                            color: var(--mj-label-2);
                         }
 
                         > .ehunter-link {
-                            color: #2b5da5;
-                            text-decoration: none;
-                            font-size: 13px;
+                            color: var(--mj-link);
+                            text-decoration: underline;
+                            font-size: 12px;
                             word-break: break-all;
                             text-align: right;
                             max-width: 66%;
                         }
 
                         > .ehunter-danger {
-                            border: 1px solid #d9a5a5;
-                            border-radius: 8px;
-                            background: #fff4f4;
-                            color: #8a4646;
-                            font-size: 13px;
-                            padding: 8px 12px;
+                            border: 0.5px solid var(--mj-control-border);
+                            border-radius: 5px;
+                            background: var(--mj-control-bg);
+                            color: var(--mj-red);
+                            font-size: 12px;
+                            padding: 4px 10px;
                             cursor: pointer;
 
                             &:hover {
-                                background: #ffe9e9;
-                                border-color: #cf8e8e;
+                                background: var(--mj-fill-strong);
                             }
                         }
 
                         > .ehunter-action {
-                            border: 1px solid #8bc7a0;
-                            border-radius: 8px;
-                            background: #f2fff6;
-                            color: #2a5f41;
-                            font-size: 13px;
-                            padding: 8px 12px;
+                            border: 0.5px solid var(--mj-control-border);
+                            border-radius: 5px;
+                            background: var(--mj-control-bg);
+                            color: var(--mj-label);
+                            font-size: 12px;
+                            padding: 4px 10px;
                             cursor: pointer;
-                            font-weight: 600;
+                            font-weight: 500;
 
                             &:hover {
-                                background: #e6f7ec;
-                                border-color: #77b88f;
+                                background: var(--mj-fill-strong);
                             }
                         }
                     }
@@ -866,20 +883,20 @@ onUnmounted(() => {
                     > .ehunter-quick-lanes {
                         display: flex;
                         flex-direction: column;
-                        gap: 8px;
+                        gap: 6px;
                         padding: 0 2px;
 
                         > .ehunter-lane-intro {
                             margin: 0;
-                            font-size: 12px;
-                            color: #5a6c8c;
+                            font-size: 11px;
+                            color: var(--mj-label-2);
                             line-height: 1.35;
                         }
 
                         > .ehunter-lane-divider {
                             width: 100%;
                             height: 1px;
-                            background: linear-gradient(90deg, rgba(126, 146, 178, 0), rgba(126, 146, 178, 0.5), rgba(126, 146, 178, 0));
+                            background: var(--mj-separator);
                             margin: 2px 0;
                         }
 
@@ -891,15 +908,15 @@ onUnmounted(() => {
 
                             > .ehunter-lane-header {
                                 margin: 0;
-                                font-size: 12px;
-                                color: #355a96;
+                                font-size: 11.5px;
+                                color: var(--mj-label);
                                 font-weight: 700;
                             }
 
                             > .ehunter-lane-desc {
-                                margin: 2px 0 5px;
-                                font-size: 11px;
-                                color: #6c7f9f;
+                                margin: 2px 0 4px;
+                                font-size: 10.5px;
+                                color: var(--mj-label-2);
                                 line-height: 1.25;
                             }
 
@@ -910,47 +927,41 @@ onUnmounted(() => {
                                 gap: 6px;
                                 width: 100%;
                                 box-sizing: border-box;
-                                border-radius: 7px;
-                                border: 1px solid rgba(101, 126, 168, 0.18);
-                                background: #fdfefe;
-                                margin: 4px 0;
-                                padding: 5px 8px;
-                                transition: all 0.18s ease;
+                                border-radius: 4px;
+                                border: 0.5px solid var(--mj-separator);
+                                background: var(--mj-row-bg);
+                                margin: 2px 0;
+                                padding: 4px 8px;
                                 cursor: grab;
-                                 user-select: none;
-                                 -webkit-user-select: none;
-                                 -webkit-touch-callout: none;
-                                 touch-action: manipulation;
+                                user-select: none;
+                                touch-action: manipulation;
 
                                 * {
                                     user-select: none;
-                                    -webkit-user-select: none;
-                                    -webkit-touch-callout: none;
                                 }
 
                                 &:hover {
-                                    background: rgba(232, 243, 255, 0.92);
-                                    border-color: rgba(82, 120, 184, 0.36);
+                                    background: var(--mj-fill);
                                 }
 
                                 > .ehunter-drag-handle {
                                     width: 10px;
                                     height: 10px;
-                                    opacity: 0.8;
+                                    opacity: 0.65;
                                     background:
-                                        radial-gradient(circle, #5f7498 1.1px, transparent 1.2px) 0 0 / 6px 6px,
-                                        radial-gradient(circle, #5f7498 1.1px, transparent 1.2px) 3px 3px / 6px 6px;
+                                        radial-gradient(circle, var(--mj-label-2) 1.1px, transparent 1.2px) 0 0 / 6px 6px,
+                                        radial-gradient(circle, var(--mj-label-2) 1.1px, transparent 1.2px) 3px 3px / 6px 6px;
                                 }
 
                                 > .ehunter-label {
-                                    font-size: 13px;
-                                    color: #2e4264;
+                                    font-size: 12px;
+                                    color: var(--mj-label);
                                     pointer-events: none;
                                 }
 
                                 > .ehunter-mode-tag {
-                                    font-size: 11px;
-                                    color: #6a7d9c;
+                                    font-size: 10.5px;
+                                    color: var(--mj-label-2);
                                     pointer-events: none;
                                 }
 
@@ -961,14 +972,14 @@ onUnmounted(() => {
                                     gap: 4px;
 
                                     > .ehunter-quick-btn {
-                                        width: 26px;
-                                        height: 26px;
-                                        border-radius: 6px;
-                                        border: 1px solid rgba(92, 119, 163, 0.25);
-                                        background: #f3f7ff;
-                                        color: #2f4b7a;
-                                        font-size: 12px;
-                                        font-weight: 700;
+                                        width: 24px;
+                                        height: 22px;
+                                        border-radius: 4px;
+                                        border: 0.5px solid var(--mj-control-border);
+                                        background: var(--mj-control-bg);
+                                        color: var(--mj-label);
+                                        font-size: 11px;
+                                        font-weight: 600;
                                         line-height: 1;
                                         padding: 0;
                                         cursor: pointer;
@@ -981,41 +992,22 @@ onUnmounted(() => {
                                             opacity: 0.35;
                                             cursor: not-allowed;
                                         }
-
-                                        &.ehunter-quick-btn-remove {
-                                            border-color: rgba(217, 130, 130, 0.4);
-                                            background: #fff4f4;
-                                            color: #a64444;
-                                        }
-
-                                        &.ehunter-quick-btn-add {
-                                            border-color: rgba(88, 178, 122, 0.45);
-                                            background: #eefcf2;
-                                            color: #256a41;
-                                        }
                                     }
                                 }
                             }
 
                             &.ehunter-hidden {
                                 > .ehunter-lane-header {
-                                    color: #6d7a8e;
+                                    color: var(--mj-label-2);
                                 }
 
                                 > .ehunter-quick-item {
-                                    background: rgba(236, 240, 246, 0.92);
-                                    border-color: rgba(141, 153, 174, 0.25);
-
-                                    > .ehunter-drag-handle {
-                                        opacity: 0.52;
-                                        background:
-                                            radial-gradient(circle, #8191a8 1.1px, transparent 1.2px) 0 0 / 6px 6px,
-                                            radial-gradient(circle, #8191a8 1.1px, transparent 1.2px) 3px 3px / 6px 6px;
-                                    }
+                                    background: var(--mj-fill);
+                                    opacity: 0.85;
 
                                     > .ehunter-label,
                                     > .ehunter-mode-tag {
-                                        color: #7e889a;
+                                        color: var(--mj-label-2);
                                     }
                                 }
                             }
@@ -1023,10 +1015,10 @@ onUnmounted(() => {
                     }
 
                     > .ehunter-shortcut-intro {
-                        margin: 0 0 8px;
-                        font-size: 12px;
+                        margin: 0 0 6px;
+                        font-size: 11.5px;
                         line-height: 1.35;
-                        color: #5c6e8d;
+                        color: var(--mj-label-2);
                     }
                 }
             }
@@ -1047,10 +1039,10 @@ onUnmounted(() => {
             border-radius: 0;
 
             > .ehunter-panel-header {
-                padding-top: calc(12px + var(--ehunter-safe-top, 0px));
+                padding-top: calc(10px + var(--ehunter-safe-top, 0px));
 
                 > .ehunter-close-btn {
-                    top: calc(10px + var(--ehunter-safe-top, 0px));
+                    top: calc(8px + var(--ehunter-safe-top, 0px));
                 }
             }
 
@@ -1060,13 +1052,13 @@ onUnmounted(() => {
                 > .ehunter-left-nav {
                     width: 100%;
                     border-right: none;
-                    border-bottom: 1px solid rgba(71, 89, 126, 0.15);
+                    border-bottom: 1px solid var(--mj-separator);
                     flex-direction: row;
                     overflow-x: auto;
                     scrollbar-width: none;
                     white-space: nowrap;
-                    gap: 6px;
-                    padding: 10px;
+                    gap: 4px;
+                    padding: 6px 8px;
                     box-sizing: border-box;
 
                     &::-webkit-scrollbar {
@@ -1075,13 +1067,14 @@ onUnmounted(() => {
 
                     > .ehunter-category {
                         flex-shrink: 0;
-                        padding: 8px 10px;
-                        font-size: 13px;
+                        padding: 5px 10px;
+                        border-radius: 4px;
+                        font-size: 12px;
                     }
                 }
 
                 > .ehunter-content {
-                    padding: 12px 14px calc(20px + var(--ehunter-safe-bottom, 0px));
+                    padding: 10px 10px calc(20px + var(--ehunter-safe-bottom, 0px));
 
                     > .ehunter-group {
                         > .ehunter-row {
@@ -1109,23 +1102,23 @@ onUnmounted(() => {
 }
 
 :deep(.drop-option > .text) {
-    background: #f2fff6;
-    border: 1px solid #86c59e;
-    border-radius: 8px;
-    color: #2a6042;
-    font-weight: 600;
-    padding: 4px 10px;
+    background: var(--mj-control-bg);
+    border: 0.5px solid var(--mj-control-border);
+    border-radius: 5px;
+    color: var(--mj-label);
+    font-weight: 500;
+    padding: 0 8px;
 }
 
 :deep(.drop-option > .icon-drop-down) {
-    fill: #2a6042;
+    fill: var(--mj-label-2);
 }
 
 :deep(.drop-option .options) {
-    background: #fff;
-    border: 1px solid rgba(95, 124, 169, 0.28);
-    border-radius: 10px;
-    box-shadow: 0 10px 22px rgba(24, 44, 80, 0.16);
+    background: var(--mj-menu-bg);
+    border: 0.5px solid var(--mj-separator);
+    border-radius: 5px;
+    box-shadow: var(--mj-modal-shadow);
 }
 
 .ehunter-shortcut-editor {
@@ -1133,7 +1126,7 @@ onUnmounted(() => {
     flex-direction: row;
     align-items: center;
     justify-content: flex-end;
-    gap: 6px;
+    gap: 4px;
     flex-wrap: wrap;
     max-width: 56%;
 }
@@ -1141,35 +1134,34 @@ onUnmounted(() => {
 .ehunter-shortcut-chips {
     display: flex;
     flex-direction: row;
-    gap: 5px;
+    gap: 4px;
     flex-wrap: wrap;
     justify-content: flex-end;
 }
 
 .ehunter-shortcut-chip {
-    border: 1px solid #8bc7a0;
-    border-radius: 999px;
-    background: #f4fff7;
-    color: #25543a;
+    border: 0.5px solid var(--mj-control-border);
+    border-radius: 4px;
+    background: var(--mj-control-bg);
+    color: var(--mj-label);
     display: flex;
     flex-direction: row;
     align-items: center;
     justify-content: center;
     font-size: 11px;
     line-height: 1;
-    padding: 4px 8px;
+    padding: 3px 7px;
     max-width: 180px;
     cursor: pointer;
-    transition: background-color 0.15s ease, border-color 0.15s ease;
 
     &:hover {
-        background: #ecfaef;
-        border-color: #6fb88b;
+        background: var(--mj-fill-strong);
     }
 
     > .ehunter-chip-key {
         display: block;
         font-weight: 600;
+        font-family: var(--mj-font-mono);
         text-align: center;
     }
 
@@ -1186,7 +1178,7 @@ onUnmounted(() => {
         white-space: nowrap;
         opacity: 0;
         pointer-events: none;
-        transition: width 0.15s ease, margin-left 0.15s ease, opacity 0.15s ease;
+        transition: width 0.12s ease, margin-left 0.12s ease, opacity 0.12s ease;
     }
 
     &:hover > .ehunter-chip-remove,
@@ -1199,26 +1191,17 @@ onUnmounted(() => {
 
 .ehunter-shortcut-chip-list-enter-active,
 .ehunter-shortcut-chip-list-leave-active {
-    transition: opacity 0.16s ease, transform 0.16s ease, max-width 0.16s ease, margin 0.16s ease, padding 0.16s ease;
+    transition: opacity 0.14s ease, transform 0.14s ease;
 }
 
 .ehunter-shortcut-chip-list-move {
-    transition: transform 0.16s ease;
+    transition: transform 0.14s ease;
 }
 
 .ehunter-shortcut-chip-list-enter-from,
 .ehunter-shortcut-chip-list-leave-to {
     opacity: 0;
-    transform: scale(0.88);
-}
-
-.ehunter-shortcut-chip-list-leave-to {
-    max-width: 0;
-    margin-left: 0;
-    margin-right: 0;
-    padding-left: 0;
-    padding-right: 0;
-    border-width: 0;
+    transform: scale(0.92);
 }
 
 .ehunter-shortcut-add {
@@ -1229,14 +1212,14 @@ onUnmounted(() => {
 }
 
 .ehunter-shortcut-add-btn {
-    width: 24px;
-    height: 24px;
-    border-radius: 50%;
-    border: 1px solid #7fbe98;
-    background: #effbf2;
-    color: #2b6a47;
-    font-size: 15px;
-    font-weight: 700;
+    width: 22px;
+    height: 22px;
+    border-radius: 4px;
+    border: 0.5px solid var(--mj-control-border);
+    background: var(--mj-control-bg);
+    color: var(--mj-label);
+    font-size: 14px;
+    font-weight: 600;
     line-height: 1;
     text-align: center;
     padding: 0;
@@ -1247,34 +1230,25 @@ onUnmounted(() => {
     cursor: pointer;
 
     &:hover {
-        background: #e2f5e8;
-        border-color: #69ae85;
+        background: var(--mj-fill-strong);
     }
 }
 
 .ehunter-shortcut-add-icon {
     display: block;
     line-height: 1;
-    transform: translateY(-1px);
     pointer-events: none;
 }
 
 .ehunter-shortcut-select {
     min-width: 110px;
     max-width: 150px;
-    border: 1px solid #8bc7a0;
-    border-radius: 7px;
-    background: #f6fff8;
-    color: #2b5d41;
+    border: 0.5px solid var(--mj-control-border);
+    border-radius: 4px;
+    background: var(--mj-field-bg);
+    color: var(--mj-label);
     font-size: 11px;
     line-height: 1.2;
-    padding: 4px 7px;
-
-    &:hover,
-    &:focus {
-        border-color: #6ed08f !important;
-        background: #e9fff1 !important;
-        color: #1f7a3f !important;
-    }
+    padding: 3px 6px;
 }
 </style>

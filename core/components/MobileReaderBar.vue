@@ -140,15 +140,16 @@ function cycleWidthScale() {
 .mobile-reader-bar {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 8px;
     width: 100%;
     box-sizing: border-box;
-    padding: 10px calc(8px + var(--ehunter-safe-right, 0px)) calc(10px + var(--ehunter-safe-bottom, 0px)) calc(8px + var(--ehunter-safe-left, 0px));
-    background: rgba(24, 28, 35, 0.92);
-    backdrop-filter: blur(12px);
-    border-top: 1px solid rgba(255, 255, 255, 0.12);
-    box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.36);
-    transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+    padding: 8px calc(8px + var(--ehunter-safe-right, 0px)) calc(8px + var(--ehunter-safe-bottom, 0px)) calc(8px + var(--ehunter-safe-left, 0px));
+    background: var(--mj-hud-bg, rgba(32, 32, 32, 0.88));
+    -webkit-backdrop-filter: var(--mj-blur, saturate(180%) blur(20px));
+    backdrop-filter: var(--mj-blur, saturate(180%) blur(20px));
+    border-top: 0.5px solid var(--mj-separator, rgba(255, 255, 255, 0.14));
+    box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.32);
+    transition: transform 0.22s cubic-bezier(0.25, 0.1, 0.25, 1), opacity 0.18s ease;
     transform: translateY(0);
     opacity: 1;
     pointer-events: auto;
@@ -164,15 +165,15 @@ function cycleWidthScale() {
         display: flex;
         flex-direction: row;
         align-items: center;
-        gap: 8px;
+        gap: 6px;
 
         > .nav-step-btn {
-            width: 36px;
-            height: 36px;
-            border-radius: 10px;
-            border: 1px solid rgba(255, 255, 255, 0.14);
-            background: rgba(255, 255, 255, 0.08);
-            color: #ffffff;
+            width: 32px;
+            height: 30px;
+            border-radius: 5px;
+            border: 0.5px solid rgba(255, 255, 255, 0.16);
+            background: rgba(255, 255, 255, 0.12);
+            color: rgba(255, 255, 255, 0.88);
             display: flex;
             flex-direction: row;
             align-items: center;
@@ -183,8 +184,8 @@ function cycleWidthScale() {
             -webkit-tap-highlight-color: transparent;
 
             > .icon {
-                width: 18px;
-                height: 18px;
+                width: 16px;
+                height: 16px;
                 fill: currentColor;
             }
 
@@ -208,14 +209,14 @@ function cycleWidthScale() {
         }
 
         > .page-pill {
-            min-width: 58px;
-            height: 30px;
+            min-width: 54px;
+            height: 28px;
             padding: 0 8px;
-            border-radius: 999px;
-            border: 1px solid rgba(255, 255, 255, 0.18);
-            background: rgba(255, 255, 255, 0.1);
-            color: #f3f6fb;
-            font-size: 12px;
+            border-radius: 5px;
+            border: 0.5px solid rgba(255, 255, 255, 0.16);
+            background: rgba(255, 255, 255, 0.12);
+            color: rgba(255, 255, 255, 0.88);
+            font-size: 11.5px;
             font-weight: 600;
             font-variant-numeric: tabular-nums;
             white-space: nowrap;
@@ -243,12 +244,12 @@ function cycleWidthScale() {
 
         > .pill-btn {
             flex: 1 0 auto;
-            min-height: 32px;
-            padding: 0 6px;
-            border-radius: 8px;
-            border: 1px solid rgba(255, 255, 255, 0.14);
-            background: rgba(255, 255, 255, 0.08);
-            color: rgba(255, 255, 255, 0.92);
+            min-height: 28px;
+            padding: 0 8px;
+            border-radius: 5px;
+            border: 0.5px solid rgba(255, 255, 255, 0.14);
+            background: rgba(255, 255, 255, 0.10);
+            color: rgba(255, 255, 255, 0.86);
             font-size: 11px;
             font-weight: 500;
             white-space: nowrap;
@@ -257,18 +258,18 @@ function cycleWidthScale() {
             align-items: center;
             justify-content: center;
             cursor: pointer;
-            transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+            transition: background-color 0.14s ease, border-color 0.14s ease;
             -webkit-tap-highlight-color: transparent;
 
             &.active {
-                background: rgba(46, 204, 113, 0.24);
-                border-color: $primary_color;
-                color: #8bf0b3;
+                background: var(--mj-selection-bg, #58585d);
+                border-color: rgba(255, 255, 255, 0.25);
+                color: var(--mj-accent-fg, #ffffff);
                 font-weight: 600;
             }
 
             &:active {
-                transform: scale(0.97);
+                background: rgba(255, 255, 255, 0.22);
             }
         }
     }

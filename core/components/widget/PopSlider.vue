@@ -106,22 +106,21 @@ div {
 
     >.value {
       width: 54px;
-      height: 30px;
+      height: 24px;
       box-sizing: border-box;
-      border: 1px solid rgba(46, 204, 113, 0.45);
-      border-radius: 6px;
-      background: #f4fff7;
-      color: #1f7a44;
-      font-size: 13px;
-      font-weight: 600;
+      border: 0.5px solid var(--mj-field-border, rgba(255, 255, 255, 0.18));
+      border-radius: 3px;
+      background: var(--mj-field-bg, rgba(255, 255, 255, 0.08));
+      color: var(--mj-label, rgba(255, 255, 255, 0.88));
+      font-size: 12px;
+      font-weight: 500;
       text-align: center;
       padding: 0 4px;
       flex-shrink: 0;
 
       &:focus {
         outline: none;
-        border-color: #2ecc71;
-        color: #111111;
+        box-shadow: var(--mj-focus-ring);
       }
     }
   }

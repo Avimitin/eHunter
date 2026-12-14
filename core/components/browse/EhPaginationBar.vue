@@ -1,104 +1,85 @@
 <template>
-  <div v-if="hasAnyNav" class="eh-pagination-bar">
-    <!-- Cursor navigation bar (EH search / front page / popular / favorites) -->
-    <div v-if="hasCursorNav" class="cursor-row">
-      <a
-        v-if="cursorNav?.firstUrl"
-        :href="cursorNav.firstUrl"
-        class="pg-btn"
-      >
-        « First
-      </a>
-      <span v-else class="pg-btn disabled">« First</span>
-
-      <a
-        v-if="cursorNav?.prevUrl"
-        :href="cursorNav.prevUrl"
-        class="pg-btn"
-      >
-        ‹ Prev
-      </a>
-      <span v-else class="pg-btn disabled">‹ Prev</span>
-
-      <button
-        v-if="cursorNav?.hasJumpSeek"
-        type="button"
-        :class="['pg-btn', 'jump-toggle', { active: showJumpPanel }]"
-        @click="showJumpPanel = !showJumpPanel"
-      >
-        {{ i18n.jumpSeek }}
-      </button>
-
-      <a
-        v-if="cursorNav?.nextUrl"
-        :href="cursorNav.nextUrl"
-        class="pg-btn primary"
-      >
-        Next ›
-      </a>
-      <span v-else class="pg-btn disabled">Next ›</span>
-
-      <a
-        v-if="cursorNav?.lastUrl"
-        :href="cursorNav.lastUrl"
-        class="pg-btn"
-      >
-        Last »
-      </a>
-      <span v-else class="pg-btn disabled">Last »</span>
+  <footer v-if="hasAnyNav || summaryText" class="eh-mj-statusbar mj-mat mj-mat--titlebar">
+    <div class="status-left">
+      <span v-if="summaryText" class="status-summary">{{ summaryText }}</span>
     </div>
 
-    <!-- Jump / Seek inline panel -->
-    <div v-if="showJumpPanel && cursorNav?.hasJumpSeek" class="jump-panel">
-      <div class="jump-offsets">
-        <button
-          v-for="off in quickOffsets"
-          :key="off"
-          type="button"
-          class="offset-chip"
-          @click="navigateJump(off)"
-        >
-          {{ off }}
-        </button>
+    <div class="status-controls">
+      <div v-if="hasCursorNav" class="cursor-group">
+        <a v-if="cursorNav?.firstUrl" :href="cursorNav.firstUrl" class="mj-tb-btn">« First</a>
+        <span v-else class="mj-tb-btn disabled">« First</span>
+
+        <a v-if="cursorNav?.prevUrl" :href="cursorNav.prevUrl" class="mj-tb-btn">‹ Prev</a>
+        <span v-else class="mj-tb-btn disabled">‹ Prev</span>
+
+        <div v-if="cursorNav?.hasJumpSeek" class="jump-anchor">
+          <button
+            type="button"
+            class="mj-tb-btn jump-toggle"
+            :aria-pressed="showJumpPanel"
+            @click="showJumpPanel = !showJumpPanel"
+          >
+            {{ i18n.jumpSeek }}…
+          </button>
+
+          <div v-if="showJumpPanel" class="jump-panel mj-mat mj-mat--popover" role="dialog" aria-label="Jump or seek">
+            <div class="jump-offsets">
+              <button
+                v-for="off in quickOffsets"
+                :key="off"
+                type="button"
+                class="mj-btn"
+                @click="navigateJump(off)"
+              >
+                {{ off }}
+              </button>
+            </div>
+            <div class="jump-date-row">
+              <input
+                v-model="seekDate"
+                type="date"
+                class="mj-field date-input"
+                :min="cursorNav?.minDate || '2007-03-20'"
+                :max="cursorNav?.maxDate"
+              />
+              <button
+                type="button"
+                class="mj-btn mj-btn--default"
+                :disabled="!seekDate"
+                @click="navigateSeek"
+              >
+                {{ i18n.applyBtn }}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <a v-if="cursorNav?.nextUrl" :href="cursorNav.nextUrl" class="mj-tb-btn">Next ›</a>
+        <span v-else class="mj-tb-btn disabled">Next ›</span>
+
+        <a v-if="cursorNav?.lastUrl" :href="cursorNav.lastUrl" class="mj-tb-btn">Last »</a>
+        <span v-else class="mj-tb-btn disabled">Last »</span>
       </div>
-      <div class="jump-date-row">
-        <input
-          v-model="seekDate"
-          type="date"
-          class="date-input"
-          :min="cursorNav?.minDate || '2007-03-20'"
-          :max="cursorNav?.maxDate"
-        />
-        <button
-          type="button"
-          class="apply-btn"
-          :disabled="!seekDate"
-          @click="navigateSeek"
-        >
-          {{ i18n.applyBtn }}
-        </button>
+
+      <div v-if="numericPages && numericPages.length > 0" class="numeric-group mj-seg">
+        <template v-for="pg in numericPages" :key="pg.label + (pg.url || '')">
+          <a
+            v-if="pg.url && !pg.active && !pg.disabled"
+            :href="pg.url"
+            class="num-link"
+          >
+            {{ pg.label }}
+          </a>
+          <span
+            v-else
+            :class="['num-span', { active: pg.active, disabled: pg.disabled }]"
+          >
+            {{ pg.label }}
+          </span>
+        </template>
       </div>
     </div>
-
-    <!-- Numeric page links (gallery detail thumbnails & toplists) -->
-    <div v-if="numericPages && numericPages.length > 0" class="numeric-row">
-      <template v-for="pg in numericPages" :key="pg.label + (pg.url || '')">
-        <a
-          v-if="pg.url && !pg.active && !pg.disabled"
-          :href="pg.url"
-          class="pg-btn num-btn"
-        >
-          {{ pg.label }}
-        </a>
-        <span
-          v-else
-          :class="['pg-btn', 'num-btn', { active: pg.active, disabled: pg.disabled }]"
-        >
-          {{ pg.label }}
-        </span>
-      </template>
-    </div>
-  </div>
+  </footer>
 </template>
 
 <script setup lang="ts">
@@ -109,6 +90,7 @@ import { i18n } from '../../store/i18n'
 const props = defineProps<{
   cursorNav?: EhListPageData['cursorNav']
   numericPages?: EhPaginationLink[]
+  summaryText?: string
 }>()
 
 const showJumpPanel = ref(false)
@@ -126,7 +108,11 @@ const hasAnyNav = computed(() => {
 })
 
 function buildSeekOrJumpUrl(paramName: 'seek' | 'jump', value: string): string {
-  const base = props.cursorNav?.nextUrl || props.cursorNav?.prevUrl || props.cursorNav?.rangeBaseUrl || window.location.href
+  const base =
+    props.cursorNav?.nextUrl ||
+    props.cursorNav?.prevUrl ||
+    props.cursorNav?.rangeBaseUrl ||
+    window.location.href
   try {
     const u = new URL(base, window.location.origin)
     u.searchParams.delete('seek')
@@ -149,145 +135,127 @@ function navigateSeek() {
 </script>
 
 <style lang="scss" scoped>
-.eh-pagination-bar {
+.eh-mj-statusbar {
   width: 100%;
+  min-height: 28px;
+  padding: 4px 10px;
+  border-top: 1px solid var(--mj-separator);
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  justify-content: space-between;
+  gap: 6px 10px;
 
-  > .cursor-row,
-  > .numeric-row {
-    width: 100%;
+  > .status-left {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+
+    > .status-summary {
+      font-size: 11px;
+      color: var(--mj-label-2);
+    }
+  }
+
+  > .status-controls {
     display: flex;
     flex-direction: row;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: center;
     gap: 6px;
-  }
+    margin-left: auto;
 
-  .pg-btn {
-    min-height: 36px;
-    padding: 0 12px;
-    border-radius: 8px;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    background: #1b2027;
-    color: #e5e7eb;
-    font-size: 13px;
-    font-weight: 600;
-    cursor: pointer;
-    text-decoration: none;
-    touch-action: manipulation;
-    display: inline-flex;
-    flex-direction: row;
-    align-items: center;
-    justify-content: center;
-    transition: background 0.15s ease, border-color 0.15s ease;
-
-    &:hover:not(.disabled) {
-      background: #2b333e;
-      border-color: rgba(255, 255, 255, 0.24);
+    @media (max-width: 639px) {
+      width: 100%;
+      justify-content: center;
+      margin-left: 0;
     }
 
-    &.primary {
-      background: rgba(46, 204, 113, 0.16);
-      border-color: rgba(46, 204, 113, 0.45);
-      color: #86efac;
-    }
-
-    &.active {
-      background: #2ecc71;
-      border-color: #2ecc71;
-      color: #09140d;
-      font-weight: 700;
-    }
-
-    &.disabled {
-      opacity: 0.4;
-      cursor: default;
-      pointer-events: none;
-    }
-
-    &.num-btn {
-      min-width: 36px;
-      padding: 0 10px;
-    }
-  }
-
-  > .jump-panel {
-    width: 100%;
-    max-width: 460px;
-    padding: 12px;
-    border-radius: 12px;
-    background: #1b2027;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-
-    > .jump-offsets {
+    > .cursor-group {
       display: flex;
       flex-direction: row;
       flex-wrap: wrap;
-      gap: 6px;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
 
-      > .offset-chip {
-        min-height: 32px;
-        padding: 0 10px;
-        border-radius: 6px;
-        border: 1px solid rgba(255, 255, 255, 0.12);
-        background: #232a33;
-        color: #f3f4f6;
-        font-size: 12px;
-        font-weight: 600;
-        cursor: pointer;
+      .disabled {
+        opacity: 0.4;
+        pointer-events: none;
+      }
+
+      > .jump-anchor {
+        position: relative;
         display: inline-flex;
-        flex-direction: row;
-        align-items: center;
-        justify-content: center;
+        flex-direction: column;
 
-        &:hover {
-          background: rgba(46, 204, 113, 0.2);
-          border-color: rgba(46, 204, 113, 0.5);
+        > .jump-panel {
+          position: fixed;
+          right: 12px;
+          bottom: 40px;
+          z-index: 90;
+          width: min(300px, calc(100vw - 24px));
+          padding: 10px;
+          border-radius: var(--mj-radius-popover);
+          box-shadow: var(--mj-modal-shadow);
+          border: 0.5px solid var(--mj-separator);
+          display: flex;
+          flex-direction: column;
+          gap: 8px;
+
+          > .jump-offsets {
+            display: flex;
+            flex-direction: row;
+            flex-wrap: wrap;
+            gap: 4px;
+
+            > button {
+              min-width: 34px;
+              flex: 1 0 auto;
+            }
+          }
+
+          > .jump-date-row {
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            gap: 6px;
+
+            > .date-input {
+              flex: 1;
+              min-width: 0;
+            }
+          }
         }
       }
     }
 
-    > .jump-date-row {
-      display: flex;
-      flex-direction: row;
-      align-items: center;
-      gap: 8px;
-
-      > .date-input {
-        flex: 1;
-        min-width: 0;
-        height: 36px;
-        padding: 0 10px;
-        border-radius: 8px;
-        border: 1px solid rgba(255, 255, 255, 0.15);
-        background: #121519;
-        color: #f3f4f6;
-      }
-
-      > .apply-btn {
-        height: 36px;
-        padding: 0 14px;
-        border-radius: 8px;
-        border: 0;
-        background: #2ecc71;
-        color: #09140d;
-        font-weight: 700;
-        cursor: pointer;
+    > .numeric-group {
+      > .num-link,
+      > .num-span {
+        min-width: 26px;
+        height: 100%;
+        padding: 0 7px;
+        font-size: 11px;
+        color: var(--mj-label);
         display: inline-flex;
         flex-direction: row;
         align-items: center;
         justify-content: center;
 
-        &:disabled {
-          opacity: 0.45;
-          cursor: default;
+        & + * {
+          border-inline-start: 1px solid var(--mj-separator);
+        }
+
+        &.active {
+          background: var(--mj-selection-bg);
+          color: var(--mj-accent-fg);
+          font-weight: 600;
+        }
+
+        &.disabled {
+          color: var(--mj-label-disabled);
         }
       }
     }

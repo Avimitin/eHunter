@@ -15,8 +15,11 @@ import { isValidEhListDom, parseEhListPage } from './platform/eh/parser/ListPage
 import { parseEhGalleryDetailPage } from './platform/eh/parser/GalleryDetailParser'
 import { getMockEhGalleryData, getMockEhListData } from './platform/test/mockEhBrowseData'
 import type { EhGalleryDetailData, EhListPageData } from '../core/model/ehBrowse'
+import { initMojaveTheme } from '../core/store/mojaveTheme'
 
 /// <reference types="vite-svg-loader" />
+
+initMojaveTheme()
 
 const detectionResult = detectPlatform()
 const pageMode = detectionResult.pageMode || (detectionResult.platform ? 'reader' : null)
@@ -121,16 +124,16 @@ function createEhunterSwitch(onOpen: () => void): void {
   const line = document.createElement('span')
   line.style.width = '2px'
   line.style.height = '200px'
-  line.style.background = '#2ecc71'
-  line.style.boxShadow = '0 1px 6px rgba(0,0,0,.117647), 0 1px 4px rgba(0,0,0,.117647)'
+  line.style.background = '#8c8c8c'
+  line.style.boxShadow = '0 1px 4px rgba(0,0,0,.25)'
   container.appendChild(line)
 
   const ring = document.createElement('span')
-  ring.style.border = '2px solid #2ecc71'
+  ring.style.border = '2px solid #8c8c8c'
   ring.style.borderRadius = '50%'
   ring.style.width = '15px'
   ring.style.height = '15px'
-  ring.style.boxShadow = '0 1px 6px rgba(0,0,0,.117647), 0 1px 4px rgba(0,0,0,.117647)'
+  ring.style.boxShadow = '0 1px 4px rgba(0,0,0,.25)'
   container.appendChild(ring)
 
   document.body.appendChild(container)
@@ -146,21 +149,21 @@ function createOrUpdateRestorePill(visible: boolean, onOpen: () => void): void {
     pill.style.right = '14px'
     pill.style.bottom = 'calc(14px + env(safe-area-inset-bottom, 0px))'
     pill.style.zIndex = '2147483646'
-    pill.style.height = '38px'
-    pill.style.padding = '0 14px'
-    pill.style.borderRadius = '999px'
-    pill.style.border = '1px solid rgba(46, 204, 113, 0.55)'
-    pill.style.background = '#121519'
-    pill.style.color = '#86efac'
-    pill.style.fontFamily = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
-    pill.style.fontSize = '13px'
-    pill.style.fontWeight = '700'
-    pill.style.boxShadow = '0 6px 20px rgba(0, 0, 0, 0.45)'
+    pill.style.height = '30px'
+    pill.style.padding = '0 12px'
+    pill.style.borderRadius = '5px'
+    pill.style.border = '0.5px solid rgba(255, 255, 255, 0.22)'
+    pill.style.background = 'rgba(48, 48, 48, 0.92)'
+    pill.style.color = 'rgba(255, 255, 255, 0.88)'
+    pill.style.fontFamily = "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif"
+    pill.style.fontSize = '12px'
+    pill.style.fontWeight = '600'
+    pill.style.boxShadow = '0 6px 20px rgba(0, 0, 0, 0.4)'
     pill.style.cursor = 'pointer'
     pill.style.flexDirection = 'row'
     pill.style.alignItems = 'center'
     pill.style.gap = '6px'
-    pill.textContent = '● eHunter UI'
+    pill.textContent = 'eHunter UI'
     pill.addEventListener('click', onOpen)
     document.body.appendChild(pill)
   }
@@ -380,17 +383,17 @@ function bootEHunter(): void {
       container.style.left = '0'
 
       if (pageMode === 'eh-list' || pageMode === 'eh-gallery') {
-        container.style.background = '#121519'
+        container.style.background = 'var(--mj-window-bg, #323232)'
         container.style.overflowY = 'auto'
         container.style.overflowX = 'hidden'
         container.style.setProperty('-webkit-overflow-scrolling', 'touch')
         container.style.setProperty('scrollbar-width', 'thin')
-        container.style.setProperty('scrollbar-color', 'rgba(255, 255, 255, 0.22) transparent')
+        container.style.setProperty('scrollbar-color', 'rgba(140, 140, 140, 0.35) transparent')
         container.style.top = '0'
         container.style.visibility = 'hidden'
         container.style.pointerEvents = 'none'
       } else {
-        container.style.background = '#333333'
+        container.style.background = 'var(--mj-under-page-bg, #282828)'
         container.style.top = '-100%'
         container.style.visibility = 'hidden'
         container.style.pointerEvents = 'none'

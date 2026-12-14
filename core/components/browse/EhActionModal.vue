@@ -1,29 +1,20 @@
 <template>
   <Teleport to="body">
     <div v-if="visible" class="eh-action-modal-backdrop" @click.self="close">
-      <div class="eh-action-modal" role="dialog" aria-modal="true" :aria-label="title">
+      <div class="eh-action-modal mj-mat mj-mat--sheet" role="dialog" aria-modal="true" :aria-label="title">
         <div class="modal-header">
-          <div class="modal-title">{{ title }}</div>
-          <div class="modal-actions">
-            <a
-              v-if="url"
-              :href="url"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="modal-link-btn"
-            >
-              {{ i18n.openInNewTab }} ↗
-            </a>
-            <button
-              type="button"
-              class="modal-close-btn"
-              aria-label="Close"
-              @click="close"
-            >
-              ×
-            </button>
-          </div>
+          <span class="modal-title">{{ title }}</span>
+          <a
+            v-if="url"
+            :href="url"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="mj-btn"
+          >
+            {{ i18n.openInNewTab }}
+          </a>
         </div>
+
         <div class="modal-body">
           <iframe
             v-if="url"
@@ -32,6 +23,16 @@
             :src="url"
             @load="injectResponsiveIframeStyles"
           ></iframe>
+        </div>
+
+        <div class="modal-footer">
+          <button
+            type="button"
+            class="mj-btn mj-btn--default modal-close-btn"
+            @click="close"
+          >
+            Done
+          </button>
         </div>
       </div>
     </div>
@@ -79,19 +80,16 @@ function injectResponsiveIframeStyles() {
           min-width: 0 !important;
           max-width: 100% !important;
           margin: 0 !important;
-          padding: 12px !important;
+          padding: 10px !important;
           box-sizing: border-box !important;
           overflow-x: hidden !important;
-          font-size: 14px !important;
-          line-height: 1.5 !important;
+          font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif !important;
+          font-size: 13px !important;
+          line-height: 1.4 !important;
         }
         div, table, tbody, tr, td, form, input, select, textarea, button {
           max-width: 100% !important;
           box-sizing: border-box !important;
-        }
-        input[type="submit"], button {
-          min-height: 36px;
-          padding: 6px 14px;
         }
       `
       doc.head?.appendChild(style)
@@ -102,7 +100,7 @@ function injectResponsiveIframeStyles() {
 }
 
 function handleKeydown(e: KeyboardEvent) {
-  if (e.key === 'Escape') {
+  if (e.key === 'Escape' || ((e.metaKey || e.ctrlKey) && e.key === '.')) {
     close()
   }
 }
@@ -121,33 +119,31 @@ onBeforeUnmount(() => {
   position: fixed;
   inset: 0;
   z-index: 2147483647;
-  background: rgba(0, 0, 0, 0.72);
-  backdrop-filter: blur(4px);
-  padding: 12px;
+  background: var(--mj-scrim);
+  padding: 0 12px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
+  justify-content: flex-start;
 
   > .eh-action-modal {
     width: 100%;
-    max-width: 680px;
-    height: min(84dvh, 620px);
-    background: #1b2027;
-    color: #f3f4f6;
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    border-radius: 14px;
+    max-width: 640px;
+    height: min(82dvh, 560px);
+    color: var(--mj-label);
+    border: 0.5px solid var(--mj-separator);
+    border-top: 0;
+    border-radius: 0 0 var(--mj-radius-window) var(--mj-radius-window);
     overflow: hidden;
-    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+    box-shadow: var(--mj-modal-shadow);
+    animation: mj-sheet-drop var(--mj-dur-slow) var(--mj-ease);
     display: flex;
     flex-direction: column;
 
     > .modal-header {
       flex-shrink: 0;
       padding: 10px 14px;
-      background: #232a33;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      border-bottom: 1px solid var(--mj-separator);
       display: flex;
       flex-direction: row;
       align-items: center;
@@ -155,69 +151,18 @@ onBeforeUnmount(() => {
       gap: 10px;
 
       > .modal-title {
-        font-size: 15px;
-        font-weight: 700;
-        color: #f9fafb;
+        font: 700 13px/1.2 var(--mj-font);
+        color: var(--mj-label);
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
-      }
-
-      > .modal-actions {
-        display: flex;
-        flex-direction: row;
-        align-items: center;
-        gap: 8px;
-        flex-shrink: 0;
-
-        > .modal-link-btn {
-          min-height: 34px;
-          padding: 0 10px;
-          border-radius: 8px;
-          border: 1px solid rgba(255, 255, 255, 0.14);
-          background: rgba(255, 255, 255, 0.06);
-          color: #d1d5db;
-          font-size: 12px;
-          font-weight: 600;
-          text-decoration: none;
-          display: inline-flex;
-          flex-direction: row;
-          align-items: center;
-          justify-content: center;
-
-          &:hover {
-            background: rgba(255, 255, 255, 0.14);
-            color: #ffffff;
-          }
-        }
-
-        > .modal-close-btn {
-          width: 38px;
-          height: 38px;
-          border-radius: 8px;
-          border: 1px solid rgba(255, 255, 255, 0.14);
-          background: rgba(255, 255, 255, 0.06);
-          color: #f3f4f6;
-          font-size: 20px;
-          line-height: 1;
-          cursor: pointer;
-          display: flex;
-          flex-direction: row;
-          align-items: center;
-          justify-content: center;
-
-          &:hover {
-            background: rgba(239, 68, 68, 0.25);
-            border-color: rgba(239, 68, 68, 0.5);
-          }
-        }
       }
     }
 
     > .modal-body {
       flex: 1;
       min-height: 0;
-      background: #e5e7eb;
+      background: var(--mj-content-bg);
       display: flex;
       flex-direction: column;
 
@@ -229,6 +174,27 @@ onBeforeUnmount(() => {
         background: #ffffff;
       }
     }
+
+    > .modal-footer {
+      flex-shrink: 0;
+      padding: 10px 14px;
+      border-top: 1px solid var(--mj-separator);
+      display: flex;
+      flex-direction: row;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+  }
+}
+
+@keyframes mj-sheet-drop {
+  from {
+    transform: translateY(-24px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
   }
 }
 </style>

@@ -95,18 +95,25 @@ div {
     cursor: pointer;
 
     >.text {
-        margin-left: 7px;
-        padding: 3px 5px;
-        background: rgba(0, 0, 0, 0.2);
+        margin-left: 6px;
+        height: 22px;
+        padding: 0 7px;
+        background: var(--mj-control-bg, rgba(255, 255, 255, 0.18));
+        border: 0.5px solid var(--mj-control-border, rgba(255, 255, 255, 0.14));
+        border-radius: var(--mj-radius-control, 5px);
+        box-shadow: var(--mj-control-shadow);
         white-space: nowrap;
-        color: white;
-        font-size: 14px;
+        color: var(--mj-label, rgba(255, 255, 255, 0.85));
+        font-size: 12px;
+        display: flex;
+        flex-direction: row;
+        align-items: center;
     }
 
     >.icon-drop-down {
-        fill: white;
-        height: 18px;
-        width: 18px;
+        fill: var(--mj-label-2, rgba(255, 255, 255, 0.6));
+        height: 16px;
+        width: 16px;
         margin-left: 2px;
     }
 }
@@ -114,39 +121,33 @@ div {
 .options {
     display: flex;
     flex-direction: column;
-    transition: all 0.3s ease;
+    padding: 4px 0;
 
     >.item {
         white-space: nowrap;
-        color: rgba(0, 0, 0, 0.82);
-        padding: 8px 14px;
-        min-height: 36px;
+        color: var(--mj-menu-label, rgba(255, 255, 255, 0.85));
+        padding: 4px 12px;
+        min-height: 24px;
         min-width: 64px;
+        font-size: 12.5px;
         box-sizing: border-box;
         display: flex;
         flex-direction: row;
         align-items: center;
-        transition: all 0.2s ease;
 
-        >span {
-            transition: all 0.2s ease;
+        @media (pointer: coarse) {
+            min-height: 32px;
         }
 
         &.selected {
-            color: $accent_color;
             font-weight: 600;
-            background: rgba(46, 204, 113, 0.1);
+            background: var(--mj-fill, rgba(255, 255, 255, 0.08));
         }
 
         &:hover {
             cursor: pointer;
-            background: rgba(0, 0, 0, 0.08);
-
-            >span {
-                color: $accent_color;
-                margin-left: 4px;
-                margin-right: -4px;
-            }
+            background: var(--mj-selection-bg, #58585d);
+            color: var(--mj-accent-fg, #ffffff);
         }
     }
 }

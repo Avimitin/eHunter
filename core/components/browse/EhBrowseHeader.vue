@@ -1,89 +1,187 @@
 <template>
-  <header class="eh-browse-header">
-    <div class="header-top-row">
-      <div class="brand-group">
+  <header class="eh-mj-toolbar mj-mat mj-mat--titlebar">
+    <!-- Mojave Traffic Lights + Back + Title Group -->
+    <div class="tb-leading">
+      <div class="mj-traffic" aria-label="Window controls">
         <button
-          v-if="showBack"
           type="button"
-          class="hdr-btn back-btn"
-          @click="handleBack"
-        >
-          <span aria-hidden="true">←</span>
-          <span>{{ i18n.backToList }}</span>
-        </button>
-        <div class="brand-pill">
-          <span class="brand-dot"></span>
-          <span class="brand-name">eHunter</span>
-          <span class="site-tag">{{ siteName }}</span>
-        </div>
+          class="traffic-dot close"
+          :title="i18n.originalUi"
+          :aria-label="i18n.originalUi"
+          @click="$emit('close')"
+        ></button>
+        <span class="traffic-dot min" aria-hidden="true"></span>
+        <span class="traffic-dot zoom" aria-hidden="true"></span>
       </div>
 
-      <div class="header-actions">
+      <button
+        v-if="showBack"
+        type="button"
+        class="mj-tb-btn"
+        :title="i18n.backToList"
+        @click="handleBack"
+      >
+        <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+          <path fill="currentColor" d="M10.5 13L5.5 8l5-5 1.06 1.06L7.62 8l3.94 3.94z" />
+        </svg>
+        <span class="btn-label">{{ i18n.backToList }}</span>
+      </button>
+
+      <button
+        v-if="mode === 'list'"
+        type="button"
+        class="mj-tb-btn"
+        :aria-pressed="showSidebar"
+        :title="i18n.toggleSidebar"
+        @click="$emit('toggle-sidebar')"
+      >
+        <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+          <path fill="currentColor" d="M2 2.5A1.5 1.5 0 013.5 1h9A1.5 1.5 0 0114 2.5v11a1.5 1.5 0 01-1.5 1.5h-9A1.5 1.5 0 012 13.5v-11zm3.5-.5v12h7a.5.5 0 00.5-.5v-11a.5.5 0 00-.5-.5h-7zM3 2.5v11a.5.5 0 00.5.5H4.5V2H3.5a.5.5 0 00-.5.5z" />
+        </svg>
+      </button>
+
+      <!-- Segmented Control for View Switching (List | Icons) -->
+      <div
+        v-if="mode === 'list' && showViewSwitch"
+        role="radiogroup"
+        aria-label="View mode"
+        class="mj-seg"
+      >
         <button
           type="button"
-          class="hdr-btn lang-btn"
-          @click="cycleLanguage"
+          role="radio"
+          :aria-checked="viewMode === 'list'"
+          data-eh-view="list"
+          :title="i18n.tableView"
+          @click="$emit('set-view', 'list')"
         >
-          {{ currentLangLabel }}
+          {{ i18n.tableView }}
         </button>
         <button
           type="button"
-          class="hdr-btn original-btn"
-          data-eh-original-btn="1"
-          @click="$emit('close')"
+          role="radio"
+          :aria-checked="viewMode === 'grid'"
+          data-eh-view="grid"
+          :title="i18n.iconView"
+          @click="$emit('set-view', 'grid')"
         >
-          {{ i18n.originalUi }}
+          {{ i18n.iconView }}
         </button>
       </div>
+
+      <span class="tb-title" :title="titleText">{{ titleText }}</span>
     </div>
 
-    <nav v-if="navLinks.length > 0" class="nav-strip" aria-label="Site navigation">
-      <a
-        v-for="item in navLinks"
-        :key="item.url + item.label"
-        :href="item.url"
-        :target="item.isExternal ? '_blank' : undefined"
-        :rel="item.isExternal ? 'noopener noreferrer' : undefined"
-        :class="['nav-chip', { active: item.active }]"
+    <!-- Toolbar Right Cluster -->
+    <div class="tb-trailing">
+      <button
+        v-if="mode === 'list'"
+        type="button"
+        class="mj-tb-btn"
+        :aria-pressed="showFilterBar"
+        data-eh-cat-toggle="1"
+        @click="$emit('toggle-filter-bar')"
       >
-        {{ item.label }}
-      </a>
-    </nav>
+        <span>{{ i18n.categories }}</span>
+        <span class="cat-badge">{{ enabledCatCount }}/10</span>
+      </button>
+
+      <button
+        type="button"
+        class="mj-tb-btn inspector-btn"
+        :aria-pressed="showInspector"
+        @click="$emit('toggle-inspector')"
+      >
+        {{ i18n.toggleInspector }}
+      </button>
+
+      <form
+        v-if="mode === 'list'"
+        role="search"
+        class="mj-search-wrap"
+        @submit.prevent="$emit('submit-search')"
+      >
+        <svg class="search-glass" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+          <path fill="currentColor" d="M11.742 10.344a6.5 6.5 0 10-1.397 1.398h-.001l3.85 3.85a1 1 0 001.415-1.414l-3.85-3.85zm-5.242.656a5 5 0 110-10 5 5 0 010 10z" />
+        </svg>
+        <input
+          ref="searchInputRef"
+          :value="query"
+          type="search"
+          class="mj-field mj-search-input"
+          :placeholder="i18n.searchPlaceholder"
+          aria-label="Search galleries"
+          @input="$emit('update:query', ($event.target as HTMLInputElement).value)"
+        />
+        <button
+          v-if="query"
+          type="button"
+          class="search-clear"
+          :aria-label="i18n.clearBtn"
+          @click="$emit('update:query', '')"
+        >
+          ×
+        </button>
+      </form>
+
+      <button
+        type="button"
+        class="mj-tb-btn"
+        data-eh-original-btn="1"
+        @click="$emit('close')"
+      >
+        {{ i18n.originalUi }}
+      </button>
+    </div>
   </header>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-import type { EhNavLink } from '../../model/ehBrowse'
-import { i18n, lang, setLang } from '../../store/i18n'
+import { ref } from 'vue'
+import { i18n } from '../../store/i18n'
 
 const props = withDefaults(
   defineProps<{
-    siteName: string
-    navLinks: EhNavLink[]
+    mode: 'list' | 'gallery'
+    titleText: string
     showBack?: boolean
     fallbackBackUrl?: string
+    viewMode?: 'list' | 'grid'
+    showViewSwitch?: boolean
+    showSidebar?: boolean
+    showFilterBar?: boolean
+    showInspector?: boolean
+    enabledCatCount?: number
+    query?: string
   }>(),
   {
     showBack: false,
-    fallbackBackUrl: '/'
+    fallbackBackUrl: '/',
+    viewMode: 'list',
+    showViewSwitch: true,
+    showSidebar: true,
+    showFilterBar: true,
+    showInspector: true,
+    enabledCatCount: 10,
+    query: ''
   }
 )
 
 defineEmits<{
   (e: 'close'): void
+  (e: 'set-view', mode: 'list' | 'grid'): void
+  (e: 'toggle-sidebar'): void
+  (e: 'toggle-filter-bar'): void
+  (e: 'toggle-inspector'): void
+  (e: 'submit-search'): void
+  (e: 'update:query', val: string): void
 }>()
 
-const currentLangLabel = computed(() => {
-  if (lang.value === 'cn') return '中文'
-  if (lang.value === 'jp') return '日本語'
-  return 'EN'
-})
+const searchInputRef = ref<HTMLInputElement | null>(null)
 
-function cycleLanguage() {
-  const order: Array<'en' | 'cn' | 'jp'> = ['en', 'cn', 'jp']
-  const idx = order.indexOf(lang.value as 'en' | 'cn' | 'jp')
-  setLang(order[(idx + 1) % order.length])
+function focusSearchField() {
+  searchInputRef.value?.focus()
+  searchInputRef.value?.select()
 }
 
 function handleBack() {
@@ -93,166 +191,156 @@ function handleBack() {
     window.location.href = props.fallbackBackUrl
   }
 }
+
+defineExpose({
+  focusSearchField
+})
 </script>
 
 <style lang="scss" scoped>
-.eh-browse-header {
+.eh-mj-toolbar {
+  width: 100%;
+  min-height: 36px;
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--mj-separator);
   position: sticky;
   top: 0;
   z-index: 40;
-  width: 100%;
-  background: rgba(18, 21, 25, 0.94);
-  backdrop-filter: blur(12px);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  padding: calc(8px + env(safe-area-inset-top, 0px)) 12px 8px;
   display: flex;
-  flex-direction: column;
-  gap: 8px;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
 
-  @media (min-width: 768px) {
-    padding: calc(10px + env(safe-area-inset-top, 0px)) 20px 10px;
-  }
-
-  > .header-top-row {
-    width: 100%;
-    max-width: 1360px;
-    margin: 0 auto;
+  > .tb-leading {
     display: flex;
     flex-direction: row;
     align-items: center;
-    justify-content: space-between;
     gap: 8px;
+    min-width: 0;
+    flex: 1 1 auto;
 
-    > .brand-group {
+    > .mj-traffic {
       display: flex;
       flex-direction: row;
       align-items: center;
-      gap: 8px;
+      gap: 7px;
+      flex-shrink: 0;
+
+      @media (max-width: 639px) {
+        display: none;
+      }
+
+      > .traffic-dot {
+        width: 12px;
+        height: 12px;
+        padding: 0;
+        border: 0;
+        border-radius: 50%;
+        box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.25);
+
+        &.close {
+          background: var(--mj-traffic-close);
+          cursor: pointer;
+        }
+        &.min {
+          background: var(--mj-traffic-min);
+        }
+        &.zoom {
+          background: var(--mj-traffic-zoom);
+        }
+      }
+    }
+
+    > .tb-title {
+      font: 600 12.5px/1.2 var(--mj-font);
+      color: var(--mj-label);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
       min-width: 0;
 
-      > .brand-pill {
+      @media (max-width: 767px) {
+        display: none;
+      }
+    }
+  }
+
+  > .tb-trailing {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    flex: 0 1 auto;
+
+    @media (max-width: 639px) {
+      width: 100%;
+    }
+
+    > .inspector-btn {
+      @media (max-width: 859px) {
+        display: none;
+      }
+    }
+
+    > .mj-search-wrap {
+      position: relative;
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      flex: 1 1 160px;
+      min-width: 120px;
+      max-width: 240px;
+
+      @media (max-width: 639px) {
+        max-width: none;
+      }
+
+      > .search-glass {
+        position: absolute;
+        left: 7px;
+        color: var(--mj-label-2);
+        pointer-events: none;
+      }
+
+      > .mj-search-input {
+        width: 100%;
+        border-radius: 11px;
+        padding: 0 22px 0 23px;
+        -webkit-appearance: none;
+      }
+
+      > .search-clear {
+        position: absolute;
+        right: 4px;
+        width: 15px;
+        height: 15px;
+        border: 0;
+        border-radius: 50%;
+        background: var(--mj-label-3);
+        color: var(--mj-window-bg);
+        font-size: 11px;
+        line-height: 1;
+        padding: 0;
+        cursor: pointer;
         display: flex;
         flex-direction: row;
         align-items: center;
-        gap: 6px;
-        min-width: 0;
-
-        > .brand-dot {
-          width: 9px;
-          height: 9px;
-          border-radius: 50%;
-          background: #2ecc71;
-          box-shadow: 0 0 8px rgba(46, 204, 113, 0.7);
-          flex-shrink: 0;
-        }
-
-        > .brand-name {
-          font-size: 16px;
-          font-weight: 700;
-          letter-spacing: -0.01em;
-          color: #f9fafb;
-        }
-
-        > .site-tag {
-          font-size: 11px;
-          font-weight: 600;
-          padding: 2px 7px;
-          border-radius: 6px;
-          background: rgba(255, 255, 255, 0.08);
-          color: #d1d5db;
-          white-space: nowrap;
-        }
-      }
-    }
-
-    > .header-actions {
-      display: flex;
-      flex-direction: row;
-      align-items: center;
-      gap: 6px;
-      flex-shrink: 0;
-    }
-  }
-
-  .hdr-btn {
-    min-height: 36px;
-    padding: 0 11px;
-    border-radius: 8px;
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    background: rgba(255, 255, 255, 0.06);
-    color: #f3f4f6;
-    font-size: 12px;
-    font-weight: 600;
-    cursor: pointer;
-    touch-action: manipulation;
-    display: inline-flex;
-    flex-direction: row;
-    align-items: center;
-    justify-content: center;
-    gap: 5px;
-    transition: background 0.15s ease, border-color 0.15s ease;
-
-    &:hover {
-      background: rgba(255, 255, 255, 0.12);
-      border-color: rgba(255, 255, 255, 0.25);
-    }
-
-    &.original-btn {
-      border-color: rgba(46, 204, 113, 0.45);
-      background: rgba(46, 204, 113, 0.14);
-      color: #86efac;
-
-      &:hover {
-        background: rgba(46, 204, 113, 0.24);
+        justify-content: center;
       }
     }
   }
+}
 
-  > .nav-strip {
-    width: 100%;
-    max-width: 1360px;
-    margin: 0 auto;
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    gap: 6px;
-    overflow-x: auto;
-    scrollbar-width: none;
-    padding-bottom: 2px;
+.cat-badge {
+  font-size: 10.5px;
+  color: var(--mj-label-2);
+  font-family: var(--mj-font-mono);
+}
 
-    &::-webkit-scrollbar {
-      display: none;
-    }
-
-    > .nav-chip {
-      flex-shrink: 0;
-      min-height: 32px;
-      padding: 0 11px;
-      border-radius: 999px;
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      background: rgba(255, 255, 255, 0.04);
-      color: #d1d5db;
-      font-size: 12px;
-      font-weight: 500;
-      white-space: nowrap;
-      display: inline-flex;
-      flex-direction: row;
-      align-items: center;
-      justify-content: center;
-      transition: all 0.15s ease;
-
-      &:hover {
-        background: rgba(255, 255, 255, 0.1);
-        color: #ffffff;
-      }
-
-      &.active {
-        background: #2ecc71;
-        border-color: #2ecc71;
-        color: #09140d;
-        font-weight: 700;
-      }
-    }
-  }
+.mj-root.is-inactive .eh-mj-toolbar .mj-traffic .traffic-dot {
+  background: var(--mj-traffic-inactive);
 }
 </style>

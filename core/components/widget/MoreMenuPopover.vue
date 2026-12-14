@@ -50,30 +50,27 @@ div {
 
 .options {
     flex-direction: column;
-    transition: all 0.3s ease;
-    font-size: 14px;
+    font-size: 13px;
+    padding: 4px 0;
 
     > .item {
-        padding: 5px 10px;
         white-space: nowrap;
-        color: rgba(0, 0, 0, 0.8);
-        padding: 7px 11px;
-        min-width: 52px;
-        transition: all 0.3s ease;
+        color: var(--mj-menu-label, rgba(255, 255, 255, 0.85));
+        padding: 5px 14px;
+        min-height: 24px;
+        min-width: 96px;
+        display: flex;
+        flex-direction: row;
+        align-items: center;
 
-        > span {
-            transition: all 0.3s ease;
+        @media (pointer: coarse) {
+            min-height: 32px;
         }
 
         &:hover {
             cursor: pointer;
-            background: rgba(0, 0, 0, 0.1);
-
-            > span {
-                color: $accent_color;
-                margin-left: 5px;
-                margin-right: -5px;
-            }
+            background: var(--mj-selection-bg, #58585d);
+            color: var(--mj-accent-fg, #ffffff);
         }
     }
 }

@@ -15,7 +15,7 @@ import App from './App.vue'
     height: 100vh;
     height: 100dvh;
     width: 100%;
-    background: #333333;
+    background: var(--mj-under-page-bg, #282828);
     z-index: 1;
     overflow: hidden;
     overscroll-behavior: none;

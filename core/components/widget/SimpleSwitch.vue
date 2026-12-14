@@ -1,8 +1,12 @@
 <template>
-<div class="switch" @click="emit('change', !active)">
-    <div :class="{ 'track': true, active }"></div>
-    <div :class="{ 'thumb': true, active }"></div>
-</div>
+  <label class="switch mj-check" @click.stop>
+    <input
+      type="checkbox"
+      class="mj-checkbox-input"
+      :checked="active"
+      @change="onToggle"
+    />
+  </label>
 </template>
 
 <script setup lang="ts">
@@ -11,46 +15,34 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits(['change'])
+
+function onToggle() {
+  emit('change', !props.active)
+}
 </script>
 
 <style lang="scss" scoped>
-@import "../../style/_responsive";
-@import "../../style/_variables";
-
-* div {
-    display: flex;
-}
 .switch {
-    width: 28px;
-    // align-items: center;
-    margin: auto 15px;
-    position: relative;
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 22px;
+  margin: auto 6px;
+  cursor: pointer;
+
+  > .mj-checkbox-input {
+    width: 14px;
+    height: 14px;
+    margin: 0;
+    accent-color: var(--mj-accent, #8c8c8c);
     cursor: pointer;
-    > .track {
-        height: 14px;
-        width: 100%;
-        border-radius: 30px;
-        background: $switch_track_disabled_color;
-        transition: all .45s cubic-bezier(.23,1,.32,1);
-        &.active {
-           background: $switch_track_enabled_color;
-        }
+
+    @media (pointer: coarse) {
+      width: 16px;
+      height: 16px;
     }
-    > .thumb {
-        position: absolute;
-        width: 20px;
-        height: 20px;
-        background: $switch_thumb_disabled_color;
-        border-radius: 50%;
-        transition: all 0.45s cubic-bezier(.23,1,.32,1);
-        left: 0;
-        top: 50%;
-        transform: translate(-50%, -50%);
-        box-shadow: 0 1px 6px rgba(0,0,0,.117647), 0 1px 4px rgba(0,0,0,.117647);
-        &.active {
-            background: $switch_thumb_enabled_color;
-            left: 100%;
-        }
-    }
+  }
 }
 </style>

@@ -1008,5 +1008,120 @@ export default <any>{
       cn: '返回列表',
       en: 'Back',
       jp: '戻る'
+    },
+    menuFile: {
+      cn: '文件',
+      en: 'File',
+      jp: 'ファイル'
+    },
+    menuView: {
+      cn: '显示',
+      en: 'View',
+      jp: '表示'
+    },
+    menuGo: {
+      cn: '前往',
+      en: 'Go',
+      jp: '移動'
+    },
+    menuWindow: {
+      cn: '窗口',
+      en: 'Window',
+      jp: 'ウインドウ'
+    },
+    menuHelp: {
+      cn: '帮助',
+      en: 'Help',
+      jp: 'ヘルプ'
+    },
+    appearance: {
+      cn: '外观模式',
+      en: 'Appearance',
+      jp: '外観モード'
+    },
+    appearanceAuto: {
+      cn: '跟随系统',
+      en: 'System',
+      jp: 'システム'
+    },
+    appearanceLight: {
+      cn: '浅色 (Aqua)',
+      en: 'Light',
+      jp: 'ライト'
+    },
+    appearanceDark: {
+      cn: '深色 (Dark Aqua)',
+      en: 'Dark',
+      jp: 'ダーク'
+    },
+    accentColor: {
+      cn: '强调色',
+      en: 'Accent Color',
+      jp: 'アクセントカラー'
+    },
+    tableView: {
+      cn: '列表明细',
+      en: 'List',
+      jp: 'リスト'
+    },
+    iconView: {
+      cn: '缩略图网格',
+      en: 'Icons',
+      jp: 'アイコン'
+    },
+    toggleSidebar: {
+      cn: '边栏',
+      en: 'Sidebar',
+      jp: 'サイドバー'
+    },
+    toggleFilterBar: {
+      cn: '筛选栏',
+      en: 'Filter Bar',
+      jp: 'フィルタバー'
+    },
+    toggleInspector: {
+      cn: '检查器',
+      en: 'Inspector',
+      jp: 'インスペクタ'
+    },
+    colTitle: {
+      cn: '标题',
+      en: 'Title',
+      jp: 'タイトル'
+    },
+    colCategory: {
+      cn: '分类',
+      en: 'Category',
+      jp: 'カテゴリ'
+    },
+    colPages: {
+      cn: '页数',
+      en: 'Pages',
+      jp: 'ページ'
+    },
+    colRating: {
+      cn: '评分',
+      en: 'Rating',
+      jp: '評価'
+    },
+    colLang: {
+      cn: '语言',
+      en: 'Lang',
+      jp: '言語'
+    },
+    colPublished: {
+      cn: '发布时间',
+      en: 'Published',
+      jp: '公開日'
+    },
+    colUploader: {
+      cn: '上传者',
+      en: 'Uploader',
+      jp: '投稿者'
+    },
+    itemsCount: {
+      cn: '项',
+      en: 'items',
+      jp: '項目'
     }
 }

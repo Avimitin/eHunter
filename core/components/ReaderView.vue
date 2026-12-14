@@ -273,10 +273,11 @@ div {
         flex-direction: row;
         align-items: center;
         opacity: 0.82;
-        background-color: rgba(0, 0, 0, 0.62);
-        backdrop-filter: blur(4px);
-        border-radius: 999px;
-        padding: 4px 10px;
+        background-color: rgba(32, 32, 32, 0.78);
+        backdrop-filter: blur(8px);
+        border-radius: 5px;
+        border: 0.5px solid rgba(255, 255, 255, 0.14);
+        padding: 3px 8px;
         gap: 6px;
         > .progress {
             display: flex;

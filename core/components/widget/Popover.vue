@@ -190,17 +190,19 @@ onBeforeUnmount(() => {
 .ehunter-popover {
     position: fixed;
     z-index: 20050;
-    background: #ffffff;
-    border: 1px solid rgba(92, 119, 163, 0.22);
-    border-radius: 10px;
-    color: #1f2d3d;
-    box-shadow: 0 12px 32px rgba(8, 24, 48, 0.22);
+    background: var(--mj-menu-bg, rgba(44, 44, 44, 0.92));
+    -webkit-backdrop-filter: var(--mj-blur, saturate(180%) blur(20px));
+    backdrop-filter: var(--mj-blur, saturate(180%) blur(20px));
+    border: 0.5px solid var(--mj-separator, rgba(255, 255, 255, 0.14));
+    border-radius: var(--mj-radius-menu, 5px);
+    color: var(--mj-menu-label, rgba(255, 255, 255, 0.88));
+    box-shadow: var(--mj-modal-shadow, 0 10px 30px rgba(0, 0, 0, 0.45));
     max-height: min(68dvh, 420px);
     max-width: calc(100vw - 16px);
     overflow-y: auto;
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
-    transition: opacity 0.16s ease, transform 0.16s ease;
+    transition: opacity 0.12s ease, transform 0.12s ease;
     display: flex;
     flex-direction: column;
 }

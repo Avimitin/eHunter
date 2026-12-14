@@ -1,5 +1,8 @@
 <template>
-    <div class="ehunter-app normalize">
+    <div
+        :class="['ehunter-app', 'mj-root', 'normalize', { 'is-inactive': !mojaveState.isWindowActive }]"
+        :data-theme="mojaveState.appearance === 'auto' ? undefined : mojaveState.appearance"
+        :data-accent="mojaveState.accent">
         <div v-if="isInited" style="display:flex; flex-direction: row;width: 100%;height: 100%;">
             <ReaderView />
             <StatusNotificationStack />
@@ -83,10 +86,12 @@ import PageView from './components/PageView.vue'
 import { inject, onMounted, ref } from 'vue'
 import { NameAlbumService } from './service/AlbumService'
 import type { AlbumService } from './service/AlbumService'
+import { initMojaveTheme, mojaveState } from './store/mojaveTheme'
 
 const isInited = ref(false)
 const albumService = <AlbumService>inject(NameAlbumService)
 onMounted(() => {
+    initMojaveTheme()
     init(albumService)
     isInited.value = true
 })
@@ -97,15 +102,16 @@ onMounted(() => {
 // global common css
 @import './style/_responsive';
 @import './style/_variables';
+@import './style/_mojave';
 @import './style/_markdown';
 @import './style/_normalize';
 
 .ehunter-app {
-    font-family: PingFang SC, Microsoft YaHei, 微软雅黑, Arial, Hiragino Sans GB, Heiti SC, Droid Sans,
-        WenQuanYi Micro Hei, sans-serif !important;
-    font-size: 16px;
+    font-family: var(--mj-font) !important;
+    font-size: 13px;
     line-height: 1.4;
-    color: #f3f4f6;
+    color: var(--mj-label);
+    background: var(--mj-under-page-bg);
     display: flex;
     flex-direction: row;
     width: 100%;

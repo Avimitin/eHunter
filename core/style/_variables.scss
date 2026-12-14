@@ -1,103 +1,99 @@
-// color
-$primary_color: hsl(145, 63%, 49%);
-$light_primary_color: hsl(145, 63%, 60%);
-$split_grey: #DDDDDD;
-$accent_color: hsl(145, 63%, 42%);
-$background_grey: #EEEEEE;
-$contrast_color: #f1c40f;
-$table_grey: #f7f7f7;
-$text_grey: #777777;
+// Subdued macOS Mojave Graphite / Neutral palette variables
+$primary_color: #8c8c8c;
+$light_primary_color: #a6a6a8;
+$split_grey: rgba(128, 128, 128, 0.25);
+$accent_color: #6e6e73;
+$background_grey: #ececec;
+$contrast_color: #a2845e;
+$table_grey: #f4f5f5;
+$text_grey: #6e6e73;
 
-$slider_track_bg: #bdbdbd;
-$slider_track_fill_color: hsl(145, 63%, 42%);
-$slider_thumb_color: hsl(145, 63%, 49%);
+$slider_track_bg: rgba(128, 128, 128, 0.35);
+$slider_track_fill_color: #8c8c8c;
+$slider_thumb_color: #d4d4d8;
 
-$flat_button_positive_color: hsl(145, 63%, 49%);
-$flat_button_positive_light_color: lighten($flat_button_positive_color, 10%);
-$flat_button_positive_dark_color: darken($flat_button_positive_color, 10%);
-$flat_button_negative_color: #AAAAAA;
-$flat_button_negative_light_color: lighten($flat_button_negative_color, 10%);
-$flat_button_negative_dark_color: darken($flat_button_negative_color, 10%);
-$flat_button_plain_color: hsl(145, 63%, 42%);
-$flat_button_plain_light_color: lighten($flat_button_plain_color, 10%);
-$flat_button_plain_dark_color: darken($flat_button_plain_color, 10%);
-$flat_button_warning_color: #e74c3c;
-$flat_button_warning_light_color: lighten($flat_button_warning_color, 10%);
-$flat_button_warning_dark_color: darken($flat_button_warning_color, 10%);
+$flat_button_positive_color: #58585d;
+$flat_button_positive_light_color: #6e6e73;
+$flat_button_positive_dark_color: #464649;
+$flat_button_negative_color: #8e8e93;
+$flat_button_negative_light_color: #a6a6ab;
+$flat_button_negative_dark_color: #636366;
+$flat_button_plain_color: #007aff;
+$flat_button_plain_light_color: #409cff;
+$flat_button_plain_dark_color: #0058d0;
+$flat_button_warning_color: #d70015;
+$flat_button_warning_light_color: #ff453a;
+$flat_button_warning_dark_color: #a00010;
 
-$switch_track_disabled_color: #bdbdbd;
-$switch_track_enabled_color: #71ca96;
+$switch_track_disabled_color: rgba(128, 128, 128, 0.35);
+$switch_track_enabled_color: #8c8c8c;
 $switch_thumb_disabled_color: #f5f5f5;
-$switch_thumb_enabled_color: #006548;
+$switch_thumb_enabled_color: #ffffff;
 
-$top_bar_float_btn_bg: rgba(0, 0, 0, 0.5);
-$top_bar_float_btn_icon_color: rgba(255, 255, 255, 0.9);
-$top_bar_float_btn_hover_bg: rgba(255, 255, 255, 0.9);
-$top_bar_float_btn_hover_icon_color: rgba(0, 0, 0, 0.5);
-$top_bar_float_btn_active_bg: rgba(255, 255, 255, 0.2);
-$top_bar_float_btn_active_icon_color: rgba(0, 0, 0, 0.5);
+$top_bar_float_btn_bg: rgba(255, 255, 255, 0.16);
+$top_bar_float_btn_icon_color: rgba(255, 255, 255, 0.88);
+$top_bar_float_btn_hover_bg: rgba(255, 255, 255, 0.26);
+$top_bar_float_btn_hover_icon_color: rgba(255, 255, 255, 0.96);
+$top_bar_float_btn_active_bg: rgba(255, 255, 255, 0.34);
+$top_bar_float_btn_active_icon_color: rgba(255, 255, 255, 1);
 
 $pagination_icon_active_color: #c9cacf;
-$pagination_icon_disabled_color: rgba(#c9cacf, 0.6);
-$pagination_icon_hovered_color: white;
+$pagination_icon_disabled_color: rgba(201, 202, 207, 0.45);
+$pagination_icon_hovered_color: #ffffff;
 $pagination_item_text_normal_color: #c9cacf;
-$pagination_item_text_actived__color: white;
-$pagination_item_text_hovered__color: white;
-$pagination_item_background_actived__color: hsl(145, 63%, 49%);
-$pagination_item_background_hovered__color: #777777;
+$pagination_item_text_actived__color: #ffffff;
+$pagination_item_text_hovered__color: #ffffff;
+$pagination_item_background_actived__color: #6e6e73;
+$pagination_item_background_hovered__color: rgba(255, 255, 255, 0.14);
 
-$page_view_thumb_mask_color: rgba(0, 0, 0, 0.5);
-$page_view_index_color: rgba(255, 255, 255, 0.5);
-$page_view_border_color: hsl(231, 6%, 36%);
-$page_view_info_color: white;
+$page_view_thumb_mask_color: rgba(0, 0, 0, 0.45);
+$page_view_index_color: rgba(255, 255, 255, 0.55);
+$page_view_border_color: rgba(255, 255, 255, 0.12);
+$page_view_info_color: rgba(255, 255, 255, 0.88);
 $page_view_loading_btn_color: rgba(255, 255, 255, 0.8);
-$page_view_loading_btn_hovered_color: hsl(145, 63%, 60%);
-$page_view_loading_btn_actived_color: hsl(145, 63%, 30%);
+$page_view_loading_btn_hovered_color: #ffffff;
+$page_view_loading_btn_actived_color: #a6a6a8;
 
-$reader_view_location_color: hsl(145, 63%, 42%);
-$reader_view_full_screen_color: hsl(145, 63%, 42%);
-$reader_view_full_screen_hovered_color: hsl(145, 63%, 60%);
-$reader_view_loading_color: rgba(255,255,255,0.1);
+$reader_view_location_color: #6e6e73;
+$reader_view_full_screen_color: #58585d;
+$reader_view_full_screen_hovered_color: #6e6e73;
+$reader_view_loading_color: rgba(255, 255, 255, 0.08);
 
-$book_view_title_color: rgba(0, 0, 0, 0.8);
-$book_view_ehunter_tag_bg_color: hsl(145, 63%, 42%);
-$book_view_page_bg: white;
-$book_view_ehunter_tag_bg: hsl(145, 63%, 42%);
-$book_view_ehunter_tag_text_color: white;
-$book_view_end_page_text_color: rgba(0, 0, 0, 0.7);
-$book_view_pagination_bg: rgb(51, 51, 51);
+$book_view_title_color: rgba(255, 255, 255, 0.85);
+$book_view_ehunter_tag_bg_color: #58585d;
+$book_view_page_bg: #e8e8e8;
+$book_view_ehunter_tag_bg: #58585d;
+$book_view_ehunter_tag_text_color: rgba(255, 255, 255, 0.9);
+$book_view_end_page_text_color: rgba(0, 0, 0, 0.72);
+$book_view_pagination_bg: #2c2c2e;
 
-$modal_view_bg: rgba(0, 0, 0, 0.6);
-$thumb_expand_modal_overlay_bg: rgba(16, 24, 39, 0.46);
+$modal_view_bg: rgba(0, 0, 0, 0.36);
+$thumb_expand_modal_overlay_bg: rgba(0, 0, 0, 0.42);
 
-
-
-
-/* mussy */
-$body_bg: #333333; // directly use in app.inject.js
-$img_container_color:hsl(235, 16%, 13%);
-$title_color:hsl(231, 6%, 80%);
+$body_bg: #282828;
+$img_container_color: #1e1e1e;
+$title_color: rgba(255, 255, 255, 0.85);
 
 // thumb-view
 $thumb-view-width: 150px;
 $thumb-view-height: 160px;
-$indicator_color: white;
+$indicator_color: #ffffff;
 $thumb-width: 100px;
-$thumb_scroll_view_bg: #444444;
+$thumb_scroll_view_bg: #2a2a2a;
 $thumb-view-margin: 4px;
-$header-bg: #2ecc71;
-$header-height: 40px;
+$header-bg: #303030;
+$header-height: 36px;
 
 // dock layout
-$dock_overlay_bg: rgba(0, 0, 0, 0.15);
-$dock_preview_bg: rgba(46, 204, 113, 0.28);
-$dock_preview_border: rgba(46, 204, 113, 0.9);
-$split_handle_hover_bg: rgba(46, 204, 113, 0.28);
-$split_handle_idle_bg: rgba(255, 255, 255, 0.04);
+$dock_overlay_bg: rgba(0, 0, 0, 0.16);
+$dock_preview_bg: rgba(140, 140, 140, 0.28);
+$dock_preview_border: rgba(140, 140, 140, 0.85);
+$split_handle_hover_bg: rgba(140, 140, 140, 0.28);
+$split_handle_idle_bg: rgba(255, 255, 255, 0.05);
 
 // popup view
-$popup_primary_color: hsl(145, 63%, 49%);
-$popup_alternate_text_color: white;
-$popup_text_color: hsla(0, 0%, 0%, .67);
-$popup_secondary_text_color: hsla(0, 0%, 0%, .54);
-$popup_addition_bg: hsla(0, 0%, 97%, 1);
+$popup_primary_color: #6e6e73;
+$popup_alternate_text_color: #ffffff;
+$popup_text_color: rgba(0, 0, 0, 0.78);
+$popup_secondary_text_color: rgba(0, 0, 0, 0.54);
+$popup_addition_bg: #f6f6f6;

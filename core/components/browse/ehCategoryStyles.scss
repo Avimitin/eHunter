@@ -1,99 +1,47 @@
-.eh-browse-root {
-  --eh-bg: #121519;
-  --eh-surface: #1b2027;
-  --eh-surface-2: #232a33;
-  --eh-surface-hover: #2b333e;
-  --eh-border: rgba(255, 255, 255, 0.1);
-  --eh-border-strong: rgba(255, 255, 255, 0.2);
-  --eh-text: #f3f4f6;
-  --eh-text-muted: #9ca3af;
-  --eh-accent: #2ecc71;
-  --eh-accent-hover: #27ae60;
-  --eh-accent-soft: rgba(46, 204, 113, 0.16);
-  --eh-warn: #f59e0b;
-  --eh-danger: #ef4444;
+@use '../../style/mojave';
 
+.eh-browse-root {
   width: 100%;
   min-height: 100%;
-  background: var(--eh-bg);
-  color: var(--eh-text);
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  font-size: 14px;
-  line-height: 1.45;
-  text-align: left;
-  box-sizing: border-box;
+  background: var(--mj-window-bg);
+  color: var(--mj-label);
   display: flex;
   flex-direction: column;
-
-  *,
-  *::before,
-  *::after {
-    box-sizing: border-box;
-  }
-
-  a {
-    color: inherit;
-    text-decoration: none;
-  }
-
-  button,
-  input,
-  select {
-    font-family: inherit;
-    font-size: inherit;
-  }
 }
 
+/* Subdued Mojave monochrome category badge (HIG B9: text + shape/dot, no shiny gradients) */
 .eh-cat-badge {
   display: inline-flex;
   flex-direction: row;
   align-items: center;
-  justify-content: center;
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 700;
+  gap: 4px;
+  padding: 1px 5px;
+  border-radius: 3px;
+  border: 0.5px solid var(--mj-separator);
+  background: var(--mj-fill);
+  color: var(--mj-label-2);
+  font-size: 10px;
+  font-weight: 500;
   line-height: 1.3;
-  color: #ffffff;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
   white-space: nowrap;
 
-  &.ct1 {
-    background: linear-gradient(135deg, #6b7280, #9ca3af);
+  &::before {
+    content: '';
+    width: 5px;
+    height: 5px;
+    border-radius: 1px;
+    background: var(--mj-gray);
+    opacity: 0.85;
+    flex-shrink: 0;
   }
-  &.ct2 {
-    background: linear-gradient(135deg, #dc2626, #f87171);
-  }
-  &.ct3 {
-    background: linear-gradient(135deg, #d97706, #fbbf24);
-    color: #111827;
-    text-shadow: none;
-  }
-  &.ct4 {
-    background: linear-gradient(135deg, #ca8a04, #facc15);
-    color: #111827;
-    text-shadow: none;
-  }
-  &.ct5 {
-    background: linear-gradient(135deg, #15803d, #22c55e);
-  }
-  &.ct6 {
-    background: linear-gradient(135deg, #1d4ed8, #60a5fa);
-  }
-  &.ct7 {
-    background: linear-gradient(135deg, #7e22ce, #a855f7);
-  }
-  &.ct8 {
-    background: linear-gradient(135deg, #a21caf, #e879f9);
-  }
-  &.ct9 {
-    background: linear-gradient(135deg, #0e7490, #22d3ee);
-    color: #0b1320;
-    text-shadow: none;
-  }
-  &.cta {
-    background: linear-gradient(135deg, #16a34a, #4ade80);
-    color: #0b1320;
-    text-shadow: none;
-  }
+
+  &.ct2::before { background: var(--mj-red); opacity: 0.72; }
+  &.ct3::before { background: var(--mj-orange); opacity: 0.75; }
+  &.ct4::before { background: var(--mj-yellow); opacity: 0.78; }
+  &.ct5::before { background: var(--mj-green); opacity: 0.72; }
+  &.ct6::before { background: var(--mj-blue); opacity: 0.72; }
+  &.ct7::before { background: var(--mj-purple); opacity: 0.72; }
+  &.ct8::before { background: var(--mj-pink); opacity: 0.72; }
+  &.ct9::before { background: var(--mj-gray); opacity: 0.9; }
+  &.cta::before { background: var(--mj-brown); opacity: 0.85; }
 }

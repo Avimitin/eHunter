@@ -39,28 +39,29 @@ defineEmits(['click'])
 @import "../../style/_variables";
 
 .circle-icon-button {
-    height: 30px;
+    height: 26px;
     width: 30px;
     display: flex;
     flex-direction: row;
-    background: $top_bar_float_btn_bg;
-    backdrop-filter: blur(4px);
-    border-radius: 50%;
+    background: var(--mj-control-bg, rgba(255, 255, 255, 0.18));
+    border: 0.5px solid var(--mj-control-border, rgba(255, 255, 255, 0.12));
+    box-shadow: var(--mj-control-shadow);
+    border-radius: var(--mj-radius-control, 5px);
     justify-content: center;
     align-items: center;
     cursor: pointer;
     user-select: none;
     -webkit-tap-highlight-color: transparent;
-    transition: all 0.2s;
+    transition: background 0.14s ease;
     &.big {
-        height: 38px;
-        width: 38px;
+        height: 32px;
+        width: 34px;
     }
     > svg {
-        fill: $top_bar_float_btn_icon_color;
-        height: 18px;
-        width: 18px;
-        transition: all 0.2s;
+        fill: var(--mj-label, rgba(255, 255, 255, 0.85));
+        height: 16px;
+        width: 16px;
+        transition: transform 0.18s ease;
         &.rotate {
             transform: rotate(90deg);
         }
@@ -78,28 +79,21 @@ defineEmits(['click'])
         }
     }
     &:hover {
-        background: $top_bar_float_btn_hover_bg;
-        > svg {
-            fill: $top_bar_float_btn_hover_icon_color;
-        }
+        background: var(--mj-fill-strong, rgba(255, 255, 255, 0.26));
     }
     &:active {
-        transform: scale(0.94);
-        background: $top_bar_float_btn_active_bg;
-        > svg {
-            fill: $top_bar_float_btn_active_icon_color;
-        }
+        background: var(--mj-control-pressed, rgba(255, 255, 255, 0.32));
     }
 }
 
 @media only screen and (max-width: 767px) {
     .circle-icon-button {
-        height: 36px;
-        width: 36px;
+        height: 30px;
+        width: 34px;
 
         > svg {
-            height: 20px;
-            width: 20px;
+            height: 17px;
+            width: 17px;
         }
     }
 }

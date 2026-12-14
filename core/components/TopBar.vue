@@ -149,16 +149,19 @@ div {
     >.top-bar-strip {
         flex-grow: 1;
         min-width: 0;
-        background: $accent_color;
+        background: var(--mj-mat-titlebar, rgba(48, 48, 48, 0.88));
+        -webkit-backdrop-filter: var(--mj-blur);
+        backdrop-filter: var(--mj-blur);
+        border-bottom: 1px solid var(--mj-separator, rgba(255, 255, 255, 0.1));
         height: v-bind('store.topBarHeight + "px"');
         padding-top: var(--ehunter-safe-top, 0px);
         box-sizing: content-box;
         display: flex;
         flex-direction: row;
         align-items: center;
-        transition: transform 0.28s ease, opacity 0.24s ease;
+        transition: transform 0.24s cubic-bezier(0.25, 0.1, 0.25, 1), opacity 0.2s ease;
         pointer-events: auto;
-        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
 
         &.hide {
             transform: translateY(-105%);
@@ -167,11 +170,11 @@ div {
         }
 
         >.inner-content {
-            color: white;
+            color: var(--mj-label, rgba(255, 255, 255, 0.85));
             flex: 1;
             min-width: 0;
             height: 100%;
-            font-size: 14px;
+            font-size: 12px;
             padding-left: calc(8px + var(--ehunter-safe-left, 0px));
             padding-right: 18px;
             display: flex;
@@ -189,9 +192,9 @@ div {
             }
 
             >.item {
-                margin-left: 16px;
+                margin-left: 12px;
                 position: relative;
-                height: 40px;
+                height: 34px;
                 flex-shrink: 0;
                 display: flex;
                 flex-direction: row;
@@ -202,14 +205,15 @@ div {
                 }
 
                 &.less-margin {
-                    margin-left: 10px;
+                    margin-left: 8px;
                 }
 
                 >.label {
                     display: flex;
                     flex-direction: row;
                     align-items: center;
-                    font-size: 14px;
+                    font-size: 12px;
+                    color: var(--mj-label-2, rgba(255, 255, 255, 0.55));
                     margin: auto 0;
                     white-space: nowrap;
                     cursor: default;

@@ -1,246 +1,233 @@
 <template>
-  <div class="eh-browse-root eh-gallery-app">
-    <EhBrowseHeader
-      :site-name="data.siteName"
-      :nav-links="data.navLinks"
-      :show-back="true"
-      @close="$emit('close')"
+  <div
+    :class="['mj-root', 'eh-browse-root', 'eh-gallery-app', { 'is-inactive': !mojaveState.isWindowActive }]"
+    :data-theme="mojaveState.appearance === 'auto' ? undefined : mojaveState.appearance"
+    :data-accent="mojaveState.accent"
+  >
+    <EhMojaveMenuBar
+      mode="gallery"
+      :show-inspector="showInspector"
+      :can-back="true"
+      :has-start-read="Boolean(data.firstReadUrl)"
+      :has-fav="Boolean(data.favPopupUrl)"
+      :has-torrents="Boolean(data.torrentPopupUrl)"
+      :has-archive="Boolean(data.archivePopupUrl)"
+      @close-original="$emit('close')"
+      @toggle-inspector="showInspector = !showInspector"
+      @go-back="handleBack"
+      @start-reading="openFirstPage"
+      @open-favorites="openModal(i18n.favoritesBtn, data.favPopupUrl)"
+      @open-torrents="openModal(i18n.torrentsBtn, data.torrentPopupUrl)"
+      @open-archive="openModal(i18n.archiveBtn, data.archivePopupUrl)"
     />
 
-    <main class="gallery-main">
-      <!-- Hero Section -->
-      <section class="hero-card">
-        <div class="cover-column">
-          <a
-            :href="data.firstReadUrl || data.url"
-            class="hero-cover-link"
-          >
-            <img
-              v-if="data.coverUrl"
-              :src="data.coverUrl"
-              :alt="data.title"
-              class="hero-cover-img"
-            />
+    <EhBrowseHeader
+      mode="gallery"
+      :title-text="data.title"
+      :show-back="true"
+      :show-inspector="showInspector"
+      @close="$emit('close')"
+      @toggle-inspector="showInspector = !showInspector"
+    />
+
+    <div class="gallery-workspace">
+      <!-- Mojave Inspector Column (Left on Desktop, Compact Top Summary on Mobile) -->
+      <aside v-if="showInspector" class="gallery-inspector">
+        <div class="hero-summary-row">
+          <a :href="data.firstReadUrl || data.url" class="hero-cover-link">
+            <img v-if="data.coverUrl" :src="data.coverUrl" :alt="data.title" class="hero-cover-img" />
             <div v-else class="hero-cover-placeholder">No Cover</div>
           </a>
-        </div>
 
-        <div class="info-column">
-          <div class="top-badges">
-            <a
-              v-if="data.categoryUrl"
-              :href="data.categoryUrl"
-              :class="['eh-cat-badge', data.categoryClass]"
-            >
-              {{ data.category }}
-            </a>
-            <span v-else :class="['eh-cat-badge', data.categoryClass]">{{ data.category }}</span>
-
-            <span v-if="data.language" class="info-pill">{{ data.language }}</span>
-            <span v-if="data.lengthText" class="info-pill">{{ data.lengthText }}</span>
-            <span v-if="data.fileSize" class="info-pill">{{ data.fileSize }}</span>
-          </div>
-
-          <h1 class="gallery-title">{{ data.title }}</h1>
-          <div v-if="data.subtitle" class="gallery-subtitle">{{ data.subtitle }}</div>
-
-          <!-- Rating Bar -->
-          <div class="rating-row">
-            <div class="rating-summary">
-              <span class="star-icon">★</span>
-              <span class="rating-value">{{ displayRating }}</span>
-              <span class="rating-count">({{ data.ratingCount }})</span>
-            </div>
-
-            <div v-if="data.canRate" class="rating-buttons" aria-label="Rate gallery">
-              <button
-                v-for="star in [1, 2, 3, 4, 5]"
-                :key="star"
-                type="button"
-                class="rate-star-btn"
-                :title="`Rate ${star} stars`"
-                @click="rateGallery(star)"
+          <div class="hero-titles-col">
+            <div class="badge-line">
+              <a
+                v-if="data.categoryUrl"
+                :href="data.categoryUrl"
+                :class="['eh-cat-badge', data.categoryClass]"
               >
-                {{ star }}★
-              </button>
-            </div>
-          </div>
-
-          <!-- Primary CTA Buttons -->
-          <div class="cta-row">
-            <a
-              v-if="data.firstReadUrl"
-              :href="data.firstReadUrl"
-              class="cta-btn primary"
-              data-eh-start-reading="1"
-            >
-              {{ i18n.startReading }}
-            </a>
-
-            <button
-              v-if="data.favPopupUrl"
-              type="button"
-              :class="['cta-btn', 'secondary', { active: data.isFavorited }]"
-              data-eh-fav-btn="1"
-              @click="openModal(i18n.favoritesBtn, data.favPopupUrl)"
-            >
-              {{ data.isFavorited ? '♥ ' + data.favoriteLabel : '♡ ' + i18n.favoritesBtn }}
-            </button>
-
-            <button
-              v-if="data.torrentPopupUrl"
-              type="button"
-              class="cta-btn secondary"
-              @click="openModal(i18n.torrentsBtn, data.torrentPopupUrl)"
-            >
-              {{ data.torrentLabel }}
-            </button>
-
-            <button
-              v-if="data.archivePopupUrl"
-              type="button"
-              class="cta-btn secondary"
-              data-eh-archive-btn="1"
-              @click="openModal(i18n.archiveBtn, data.archivePopupUrl)"
-            >
-              {{ i18n.archiveBtn }}
-            </button>
-          </div>
-
-          <!-- Compact Metadata Table -->
-          <div class="meta-grid">
-            <div v-if="data.uploader" class="meta-item">
-              <span class="meta-key">Uploader</span>
-              <a v-if="data.uploaderUrl" :href="data.uploaderUrl" class="meta-val link">
-                {{ data.uploader }}
+                {{ data.category }}
               </a>
-              <span v-else class="meta-val">{{ data.uploader }}</span>
+              <span v-else :class="['eh-cat-badge', data.categoryClass]">{{ data.category }}</span>
+              <span v-if="data.lengthText" class="meta-badge">{{ data.lengthText }}</span>
+              <span v-if="data.fileSize" class="meta-badge">{{ data.fileSize }}</span>
             </div>
 
-            <div
-              v-for="row in data.metaRows"
-              :key="row.label"
-              class="meta-item"
-            >
-              <span class="meta-key">{{ row.label }}</span>
-              <a v-if="row.href" :href="row.href" class="meta-val link">{{ row.value }}</a>
-              <span v-else class="meta-val">{{ row.value }}</span>
+            <h1 class="gallery-title">{{ data.title }}</h1>
+            <div v-if="data.subtitle" class="gallery-subtitle">{{ data.subtitle }}</div>
+
+            <div class="rating-strip">
+              <span class="rating-score">★ {{ displayRating }} ({{ data.ratingCount }})</span>
+              <div v-if="data.canRate" class="rate-seg mj-seg">
+                <button
+                  v-for="star in [1, 2, 3, 4, 5]"
+                  :key="star"
+                  type="button"
+                  :title="`Rate ${star} stars`"
+                  @click="rateGallery(star)"
+                >
+                  {{ star }}
+                </button>
+              </div>
             </div>
           </div>
         </div>
-      </section>
 
-      <!-- Tags Section -->
-      <section v-if="data.tagGroups.length > 0" class="section-card">
-        <div class="section-header">
-          <h2 class="section-title">{{ i18n.tagsTitle }} ({{ totalTagCount }})</h2>
-          <button
-            v-if="totalTagCount > 18"
-            type="button"
-            class="section-toggle-btn"
-            @click="tagsExpanded = !tagsExpanded"
+        <!-- Primary Action Buttons (exactly ONE default accent button per HIG F1) -->
+        <div class="cta-row">
+          <a
+            v-if="data.firstReadUrl"
+            :href="data.firstReadUrl"
+            class="mj-btn mj-btn--default start-read-btn"
+            data-eh-start-reading="1"
           >
-            {{ tagsExpanded ? i18n.collapseTags : i18n.showAllTags }}
+            {{ i18n.startReading }}
+          </a>
+
+          <button
+            v-if="data.favPopupUrl"
+            type="button"
+            class="mj-btn"
+            data-eh-fav-btn="1"
+            @click="openModal(i18n.favoritesBtn, data.favPopupUrl)"
+          >
+            {{ data.isFavorited ? '♥ ' + data.favoriteLabel : i18n.favoritesBtn + '…' }}
+          </button>
+
+          <button
+            v-if="data.torrentPopupUrl"
+            type="button"
+            class="mj-btn"
+            @click="openModal(i18n.torrentsBtn, data.torrentPopupUrl)"
+          >
+            {{ data.torrentLabel }}…
+          </button>
+
+          <button
+            v-if="data.archivePopupUrl"
+            type="button"
+            class="mj-btn"
+            data-eh-archive-btn="1"
+            @click="openModal(i18n.archiveBtn, data.archivePopupUrl)"
+          >
+            {{ i18n.archiveBtn }}…
           </button>
         </div>
 
-        <div class="tag-groups">
-          <div
-            v-for="group in visibleTagGroups"
-            :key="group.namespace"
-            class="tag-group-row"
-          >
-            <div class="tag-namespace">{{ group.namespace }}</div>
-            <div class="tag-pills">
-              <a
-                v-for="tag in group.tags"
-                :key="tag.full"
-                :href="tag.url"
-                :class="['tag-pill', tag.weightClass]"
-                :title="tag.full"
-              >
-                {{ tag.label }}
-              </a>
+        <!-- Dense Right-Aligned Inspector Metadata -->
+        <dl class="inspector-meta-list">
+          <div v-if="data.uploader" class="meta-kv">
+            <dt>{{ i18n.colUploader }}:</dt>
+            <dd>
+              <a v-if="data.uploaderUrl" :href="data.uploaderUrl" class="meta-link">{{ data.uploader }}</a>
+              <span v-else>{{ data.uploader }}</span>
+            </dd>
+          </div>
+          <div v-for="row in data.metaRows" :key="row.label" class="meta-kv">
+            <dt>{{ row.label }}:</dt>
+            <dd>
+              <a v-if="row.href" :href="row.href" class="meta-link">{{ row.value }}</a>
+              <span v-else>{{ row.value }}</span>
+            </dd>
+          </div>
+        </dl>
+
+        <!-- Tags Group Box -->
+        <fieldset v-if="data.tagGroups.length > 0" class="mj-box tags-box">
+          <legend>{{ i18n.tagsTitle }} ({{ totalTagCount }})</legend>
+          <div class="tags-header-actions" v-if="totalTagCount > 14">
+            <button
+              type="button"
+              class="mj-btn"
+              @click="tagsExpanded = !tagsExpanded"
+            >
+              {{ tagsExpanded ? i18n.collapseTags : i18n.showAllTags }}
+            </button>
+          </div>
+
+          <div class="tag-groups">
+            <div v-for="group in visibleTagGroups" :key="group.namespace" class="tag-group-row">
+              <span class="tag-namespace">{{ group.namespace }}:</span>
+              <div class="tag-pills">
+                <a
+                  v-for="tag in group.tags"
+                  :key="tag.full"
+                  :href="tag.url"
+                  :class="['tag-pill', tag.weightClass]"
+                  :title="tag.full"
+                >
+                  {{ tag.label }}
+                </a>
+              </div>
             </div>
           </div>
-        </div>
-      </section>
+        </fieldset>
+      </aside>
 
-      <!-- Page Previews Grid -->
-      <section v-if="data.thumbs.length > 0" class="section-card">
-        <div class="section-header">
-          <div class="section-title-group">
+      <!-- Main Content Well: Contact-Sheet Page Previews + Comments -->
+      <main class="gallery-content-well">
+        <!-- Page Previews Contact Sheet -->
+        <section v-if="data.thumbs.length > 0" class="previews-section">
+          <div class="section-bar">
             <h2 class="section-title">{{ i18n.previewPages }}</h2>
             <span v-if="data.showingText" class="section-sub">{{ data.showingText }}</span>
           </div>
-        </div>
 
-        <EhPaginationBar
-          v-if="data.thumbPages.length > 1"
-          :numeric-pages="data.thumbPages"
-        />
-
-        <div class="preview-grid">
-          <a
-            v-for="thumb in data.thumbs"
-            :key="thumb.readerUrl"
-            :href="thumb.readerUrl"
-            :title="thumb.title || `Page ${thumb.pageNumber}`"
-            class="preview-tile"
-          >
-            <div class="preview-thumb-stage" :style="getThumbAspectStyle(thumb)">
-              <div class="preview-thumb-inner">
-                <ThumbView :thumb-info="thumb.thumbInfo" :fallback-text="String(thumb.pageNumber)" />
+          <div class="preview-grid">
+            <a
+              v-for="thumb in data.thumbs"
+              :key="thumb.readerUrl"
+              :href="thumb.readerUrl"
+              :title="thumb.title || `Page ${thumb.pageNumber}`"
+              class="preview-tile"
+            >
+              <div class="preview-thumb-stage" :style="getThumbAspectStyle(thumb)">
+                <div class="preview-thumb-inner">
+                  <ThumbView :thumb-info="thumb.thumbInfo" :fallback-text="String(thumb.pageNumber)" />
+                </div>
               </div>
-              <span class="preview-page-badge">{{ thumb.pageNumber }}</span>
-            </div>
-          </a>
-        </div>
+              <div class="preview-caption">{{ thumb.pageNumber }}</div>
+            </a>
+          </div>
 
-        <EhPaginationBar
-          v-if="data.thumbPages.length > 1"
-          :numeric-pages="data.thumbPages"
-        />
-      </section>
+          <EhPaginationBar
+            v-if="data.thumbPages.length > 1"
+            :numeric-pages="data.thumbPages"
+            :summary-text="data.showingText"
+          />
+        </section>
 
-      <!-- Comments Section -->
-      <section class="section-card">
-        <div class="section-header">
-          <h2 class="section-title">{{ i18n.commentsTitle }} ({{ data.comments.length }})</h2>
-        </div>
+        <!-- Comments Section -->
+        <section class="comments-section">
+          <div class="section-bar">
+            <h2 class="section-title">{{ i18n.commentsTitle }} ({{ data.comments.length }})</h2>
+          </div>
 
-        <div v-if="data.comments.length === 0" class="comments-empty">
-          {{ i18n.noComments }}
-        </div>
+          <div v-if="data.comments.length === 0" class="comments-empty">
+            {{ i18n.noComments }}
+          </div>
 
-        <div v-else class="comments-list">
-          <article
-            v-for="comment in data.comments"
-            :key="comment.id"
-            class="comment-item"
-          >
-            <div class="comment-meta">
-              <div class="comment-author-wrap">
-                <a
-                  v-if="comment.authorUrl"
-                  :href="comment.authorUrl"
-                  class="comment-author"
-                >
-                  {{ comment.author }}
-                </a>
-                <span v-else class="comment-author">{{ comment.author }}</span>
-                <span v-if="comment.isUploader" class="uploader-badge">{{ i18n.uploaderComment }}</span>
+          <div v-else class="comments-list">
+            <article v-for="comment in data.comments" :key="comment.id" class="comment-item">
+              <div class="comment-meta">
+                <div class="comment-author-wrap">
+                  <a v-if="comment.authorUrl" :href="comment.authorUrl" class="comment-author">
+                    {{ comment.author }}
+                  </a>
+                  <span v-else class="comment-author">{{ comment.author }}</span>
+                  <span v-if="comment.isUploader" class="uploader-badge">{{ i18n.uploaderComment }}</span>
+                </div>
+                <div class="comment-right-meta">
+                  <span v-if="comment.scoreText" class="comment-score">{{ comment.scoreText }}</span>
+                  <span v-if="comment.postedText" class="comment-date">{{ comment.postedText }}</span>
+                </div>
               </div>
-              <div class="comment-right-meta">
-                <span v-if="comment.scoreText" class="comment-score">{{ comment.scoreText }}</span>
-                <span v-if="comment.postedText" class="comment-date">{{ comment.postedText }}</span>
-              </div>
-            </div>
-            <div class="comment-body" v-html="comment.bodyHtml"></div>
-          </article>
-        </div>
-      </section>
-    </main>
+              <div class="comment-body" v-html="comment.bodyHtml"></div>
+            </article>
+          </div>
+        </section>
+      </main>
+    </div>
 
     <EhActionModal
       :visible="modalState.visible"
@@ -252,10 +239,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import type { EhGalleryDetailData, EhGalleryTagGroup } from '../../model/ehBrowse'
 import { i18n } from '../../store/i18n'
+import { initMojaveTheme, mojaveState } from '../../store/mojaveTheme'
 import ThumbView from '../ThumbView.vue'
+import EhMojaveMenuBar from './EhMojaveMenuBar.vue'
 import EhBrowseHeader from './EhBrowseHeader.vue'
 import EhPaginationBar from './EhPaginationBar.vue'
 import EhActionModal from './EhActionModal.vue'
@@ -264,18 +253,16 @@ const props = defineProps<{
   data: EhGalleryDetailData
 }>()
 
-defineEmits<{
+const emit = defineEmits<{
   (e: 'close'): void
 }>()
 
-const isWide = typeof window !== 'undefined' ? window.innerWidth >= 768 : true
+initMojaveTheme()
+
+const isWide = typeof window !== 'undefined' ? window.innerWidth >= 860 : true
+const showInspector = ref(true)
 const tagsExpanded = ref(isWide)
 const ratingAverageOverride = ref<number | null>(null)
-
-const displayRating = computed(() => {
-  const val = ratingAverageOverride.value !== null ? ratingAverageOverride.value : props.data.ratingAverage
-  return val.toFixed(2)
-})
 
 const modalState = reactive({
   visible: false,
@@ -283,16 +270,21 @@ const modalState = reactive({
   url: ''
 })
 
+const displayRating = computed(() => {
+  const val = ratingAverageOverride.value !== null ? ratingAverageOverride.value : props.data.ratingAverage
+  return val.toFixed(2)
+})
+
 const totalTagCount = computed(() => {
   return props.data.tagGroups.reduce((acc, g) => acc + g.tags.length, 0)
 })
 
 const visibleTagGroups = computed<EhGalleryTagGroup[]>(() => {
-  if (tagsExpanded.value || totalTagCount.value <= 18) {
+  if (tagsExpanded.value || totalTagCount.value <= 14) {
     return props.data.tagGroups
   }
   const sliced: EhGalleryTagGroup[] = []
-  let budget = 18
+  let budget = 14
   for (const group of props.data.tagGroups) {
     if (budget <= 0) break
     const tags = group.tags.slice(0, budget)
@@ -321,6 +313,20 @@ function openModal(title: string, url?: string) {
   modalState.visible = true
 }
 
+function handleBack() {
+  if (window.history.length > 1) {
+    window.history.back()
+  } else {
+    window.location.href = '/'
+  }
+}
+
+function openFirstPage() {
+  if (props.data.firstReadUrl) {
+    window.location.href = props.data.firstReadUrl
+  }
+}
+
 function rateGallery(stars: number) {
   const idx = Math.max(0, Math.min(9, stars * 2 - 1))
   const area = document.querySelectorAll('map[name="rating"] area')[idx] as HTMLElement | undefined
@@ -336,6 +342,26 @@ function rateGallery(stars: number) {
     }, 350)
   }
 }
+
+function handleKeyboardShortcuts(e: KeyboardEvent) {
+  const mod = e.metaKey || e.ctrlKey
+  if (!mod) return
+  if (e.altKey && e.key.toLowerCase() === 'i') {
+    e.preventDefault()
+    showInspector.value = !showInspector.value
+  } else if (e.key.toLowerCase() === 'w') {
+    e.preventDefault()
+    emit('close')
+  }
+}
+
+onMounted(() => {
+  window.addEventListener('keydown', handleKeyboardShortcuts)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', handleKeyboardShortcuts)
+})
 </script>
 
 <style lang="scss">
@@ -343,62 +369,61 @@ function rateGallery(stars: number) {
 </style>
 
 <style lang="scss" scoped>
-.gallery-main {
+.gallery-workspace {
+  flex: 1;
+  min-height: 0;
   width: 100%;
-  max-width: 1240px;
-  margin: 0 auto;
-  padding: 12px 12px 40px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
 
-  @media (min-width: 768px) {
-    padding: 18px 20px 48px;
-    gap: 16px;
+  @media (min-width: 860px) {
+    flex-direction: row;
+    align-items: stretch;
   }
 }
 
-.hero-card {
+.gallery-inspector {
   width: 100%;
-  background: #1b2027;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 16px;
-  padding: 14px;
+  background: var(--mj-window-bg);
+  border-bottom: 1px solid var(--mj-separator);
+  padding: 10px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 8px;
 
-  @media (min-width: 768px) {
-    padding: 20px;
-    flex-direction: row;
-    align-items: flex-start;
-    gap: 22px;
+  @media (min-width: 860px) {
+    width: 276px;
+    flex-shrink: 0;
+    border-bottom: 0;
+    border-right: 1px solid var(--mj-separator);
+    padding: 12px;
   }
 
-  > .cover-column {
-    width: 100%;
+  > .hero-summary-row {
     display: flex;
-    flex-direction: column;
-    align-items: center;
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 10px;
 
-    @media (min-width: 768px) {
-      width: 220px;
-      flex-shrink: 0;
+    @media (min-width: 860px) {
+      flex-direction: column;
+      align-items: stretch;
     }
 
     > .hero-cover-link {
-      width: 185px;
+      width: 78px;
+      flex-shrink: 0;
       aspect-ratio: 5 / 7;
-      border-radius: 12px;
+      border-radius: 3px;
       overflow: hidden;
-      background: #0e1115;
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+      background: var(--mj-under-page-bg);
+      border: 0.5px solid var(--mj-separator);
       display: flex;
       flex-direction: column;
 
-      @media (min-width: 768px) {
-        width: 100%;
+      @media (min-width: 860px) {
+        width: 164px;
+        margin: 0 auto;
       }
 
       > .hero-cover-img {
@@ -415,181 +440,190 @@ function rateGallery(stars: number) {
         flex-direction: row;
         align-items: center;
         justify-content: center;
-        color: #6b7280;
+        color: var(--mj-label-3);
+      }
+    }
+
+    > .hero-titles-col {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+
+      > .badge-line {
+        display: flex;
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px;
+
+        > .meta-badge {
+          font: 400 10.5px/1.3 var(--mj-font-mono);
+          color: var(--mj-label-2);
+          padding: 1px 4px;
+          border-radius: 3px;
+          border: 0.5px solid var(--mj-separator);
+          background: var(--mj-fill);
+        }
+      }
+
+      > .gallery-title {
+        margin: 0;
+        font: 700 13.5px/1.3 var(--mj-font);
+        color: var(--mj-label);
+        overflow-wrap: anywhere;
+      }
+
+      > .gallery-subtitle {
+        font: 400 11.5px/1.3 var(--mj-font);
+        color: var(--mj-label-2);
+        overflow-wrap: anywhere;
+        user-select: text;
+      }
+
+      > .rating-strip {
+        display: flex;
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+
+        > .rating-score {
+          font: 600 11.5px/1.2 var(--mj-font-mono);
+          color: var(--mj-label-2);
+        }
+
+        > .rate-seg {
+          height: 18px;
+
+          > button {
+            padding: 0 5px;
+            font-size: 10.5px;
+          }
+        }
       }
     }
   }
 
-  > .info-column {
-    flex: 1;
-    min-width: 0;
+  > .cta-row {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 6px;
+
+    > .start-read-btn {
+      flex: 1 1 110px;
+    }
+  }
+
+  > .inspector-meta-list {
+    margin: 0;
+    padding: 6px 0;
+    border-top: 0.5px solid var(--mj-separator);
+    border-bottom: 0.5px solid var(--mj-separator);
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    font-size: 11px;
+
+    @media (min-width: 860px) {
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    > .meta-kv {
+      min-width: 46%;
+      display: flex;
+      flex-direction: row;
+      gap: 5px;
+
+      > dt {
+        width: 58px;
+        flex-shrink: 0;
+        text-align: right;
+        color: var(--mj-label-2);
+
+        @media (min-width: 860px) {
+          width: 70px;
+        }
+      }
+
+      > dd {
+        margin: 0;
+        flex: 1;
+        min-width: 0;
+        color: var(--mj-label);
+        overflow-wrap: anywhere;
+
+        > .meta-link:hover {
+          text-decoration: underline;
+        }
+      }
+    }
+  }
+
+  > .tags-box {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 6px;
 
-    > .top-badges {
+    > .tags-header-actions {
       display: flex;
       flex-direction: row;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 6px;
-
-      > .info-pill {
-        padding: 2px 8px;
-        border-radius: 999px;
-        background: rgba(255, 255, 255, 0.08);
-        color: #d1d5db;
-        font-size: 11px;
-        font-weight: 600;
-      }
+      justify-content: flex-end;
     }
 
-    > .gallery-title {
-      margin: 0;
-      font-size: 18px;
-      font-weight: 700;
-      line-height: 1.3;
-      color: #f9fafb;
-      overflow-wrap: anywhere;
-
-      @media (min-width: 768px) {
-        font-size: 21px;
-      }
-    }
-
-    > .gallery-subtitle {
-      font-size: 13px;
-      color: #9ca3af;
-      overflow-wrap: anywhere;
-      user-select: text;
-    }
-
-    > .rating-row {
+    > .tag-groups {
       display: flex;
-      flex-direction: row;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 10px;
+      flex-direction: column;
+      gap: 4px;
 
-      > .rating-summary {
+      > .tag-group-row {
         display: flex;
         flex-direction: row;
-        align-items: center;
-        gap: 5px;
-        font-size: 14px;
-        font-weight: 700;
-        color: #fbbf24;
-
-        > .rating-count {
-          color: #9ca3af;
-          font-weight: 500;
-          font-size: 12px;
-        }
-      }
-
-      > .rating-buttons {
-        display: flex;
-        flex-direction: row;
-        gap: 4px;
-
-        > .rate-star-btn {
-          min-height: 28px;
-          padding: 0 7px;
-          border-radius: 6px;
-          border: 1px solid rgba(251, 191, 36, 0.25);
-          background: rgba(251, 191, 36, 0.08);
-          color: #fde68a;
-          font-size: 11px;
-          cursor: pointer;
-
-          &:hover {
-            background: rgba(251, 191, 36, 0.22);
-          }
-        }
-      }
-    }
-
-    > .cta-row {
-      display: flex;
-      flex-direction: row;
-      flex-wrap: wrap;
-      gap: 8px;
-      padding: 4px 0;
-
-      > .cta-btn {
-        min-height: 42px;
-        padding: 0 16px;
-        border-radius: 10px;
-        font-size: 14px;
-        font-weight: 700;
-        cursor: pointer;
-        text-decoration: none;
-        touch-action: manipulation;
-        display: inline-flex;
-        flex-direction: row;
-        align-items: center;
-        justify-content: center;
+        align-items: flex-start;
         gap: 6px;
 
-        &.primary {
-          flex: 1 1 160px;
-          border: 0;
-          background: #2ecc71;
-          color: #09140d;
-
-          &:hover {
-            background: #27ae60;
-          }
+        > .tag-namespace {
+          width: 66px;
+          flex-shrink: 0;
+          text-align: right;
+          font: 600 10.5px/1.4 var(--mj-font);
+          color: var(--mj-label-2);
+          text-transform: capitalize;
         }
 
-        &.secondary {
-          border: 1px solid rgba(255, 255, 255, 0.16);
-          background: #232a33;
-          color: #f3f4f6;
+        > .tag-pills {
+          flex: 1;
+          min-width: 0;
+          display: flex;
+          flex-direction: row;
+          flex-wrap: wrap;
+          gap: 3px;
 
-          &:hover {
-            background: #2b333e;
-          }
+          > .tag-pill {
+            padding: 1px 5px;
+            border-radius: 3px;
+            border: 0.5px solid var(--mj-separator);
+            background: var(--mj-row-bg);
+            color: var(--mj-label);
+            font-size: 10.5px;
+            line-height: 1.35;
 
-          &.active {
-            border-color: rgba(244, 63, 94, 0.5);
-            background: rgba(244, 63, 94, 0.16);
-            color: #fda4af;
-          }
-        }
-      }
-    }
+            &.gtl {
+              border-style: dashed;
+              opacity: 0.85;
+            }
 
-    > .meta-grid {
-      display: flex;
-      flex-direction: row;
-      flex-wrap: wrap;
-      gap: 8px 16px;
-      padding-top: 8px;
-      border-top: 1px solid rgba(255, 255, 255, 0.08);
-
-      > .meta-item {
-        min-width: 135px;
-        display: flex;
-        flex-direction: column;
-        gap: 2px;
-
-        > .meta-key {
-          font-size: 11px;
-          color: #9ca3af;
-        }
-
-        > .meta-val {
-          font-size: 13px;
-          color: #f3f4f6;
-          font-weight: 500;
-          overflow-wrap: anywhere;
-
-          &.link {
-            color: #86efac;
+            &.gtw {
+              border-style: dotted;
+              opacity: 0.7;
+            }
 
             &:hover {
-              text-decoration: underline;
+              background: var(--mj-fill-strong);
             }
           }
         }
@@ -598,168 +632,78 @@ function rateGallery(stars: number) {
   }
 }
 
-.section-card {
-  width: 100%;
-  background: #1b2027;
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  border-radius: 14px;
-  padding: 14px;
-  scroll-margin-top: 96px;
+.gallery-content-well {
+  flex: 1;
+  min-width: 0;
+  background: var(--mj-content-bg);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+}
 
-  @media (min-width: 768px) {
-    padding: 18px;
+.section-bar {
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--mj-separator);
+  background: var(--mj-header-bg);
+  display: flex;
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+
+  > .section-title {
+    margin: 0;
+    font: 700 11.5px/1.3 var(--mj-font);
+    color: var(--mj-label);
   }
 
-  > .section-header {
-    display: flex;
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-
-    > .section-title-group {
-      display: flex;
-      flex-direction: row;
-      flex-wrap: wrap;
-      align-items: baseline;
-      gap: 8px;
-    }
-
-    .section-title {
-      margin: 0;
-      font-size: 15px;
-      font-weight: 700;
-      color: #f9fafb;
-    }
-
-    .section-sub {
-      font-size: 12px;
-      color: #9ca3af;
-    }
-
-    > .section-toggle-btn {
-      min-height: 30px;
-      padding: 0 10px;
-      border-radius: 8px;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      background: #232a33;
-      color: #d1d5db;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-    }
+  > .section-sub {
+    font: 400 11px/1.3 var(--mj-font);
+    color: var(--mj-label-2);
   }
 }
 
-.tag-groups {
+.previews-section {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-
-  > .tag-group-row {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-
-    @media (min-width: 640px) {
-      flex-direction: row;
-      align-items: flex-start;
-      gap: 12px;
-    }
-
-    > .tag-namespace {
-      font-size: 12px;
-      font-weight: 700;
-      color: #9ca3af;
-      text-transform: capitalize;
-
-      @media (min-width: 640px) {
-        width: 96px;
-        flex-shrink: 0;
-        padding-top: 4px;
-        text-align: right;
-      }
-    }
-
-    > .tag-pills {
-      flex: 1;
-      display: flex;
-      flex-direction: row;
-      flex-wrap: wrap;
-      gap: 6px;
-
-      > .tag-pill {
-        min-height: 28px;
-        padding: 3px 10px;
-        border-radius: 999px;
-        border: 1px solid rgba(255, 255, 255, 0.14);
-        background: #232a33;
-        color: #e5e7eb;
-        font-size: 12px;
-        display: inline-flex;
-        flex-direction: row;
-        align-items: center;
-
-        &.gtl {
-          border-style: dashed;
-          opacity: 0.88;
-        }
-
-        &.gtw {
-          border-style: dotted;
-          opacity: 0.72;
-        }
-
-        &:hover {
-          background: rgba(46, 204, 113, 0.2);
-          border-color: rgba(46, 204, 113, 0.5);
-          color: #ffffff;
-        }
-      }
-    }
-  }
 }
 
 .preview-grid {
   width: 100%;
+  padding: 8px;
   scroll-margin-top: 96px;
   display: flex;
   flex-direction: row;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
 
   @media (min-width: 768px) {
-    gap: 12px;
+    padding: 10px;
+    gap: 8px;
   }
 
   > .preview-tile {
-    width: calc((100% - 16px) / 3);
-    border-radius: 10px;
+    width: calc((100% - 18px) / 4);
+    border-radius: 3px;
     overflow: hidden;
-    background: #121519;
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    border: 0.5px solid var(--mj-separator);
+    background: var(--mj-row-bg);
     display: flex;
     flex-direction: column;
-    transition: border-color 0.15s ease;
 
-    @media (min-width: 640px) {
-      width: calc((100% - 24px) / 4);
+    @media (min-width: 600px) {
+      width: calc((100% - 24px) / 5);
     }
 
-    @media (min-width: 768px) {
-      width: calc((100% - 48px) / 5);
+    @media (min-width: 900px) {
+      width: calc((100% - 40px) / 6);
     }
 
-    @media (min-width: 1080px) {
-      width: calc((100% - 60px) / 6);
+    @media (min-width: 1180px) {
+      width: calc((100% - 48px) / 7);
     }
 
     &:hover {
-      border-color: rgba(46, 204, 113, 0.6);
+      border-color: var(--mj-accent);
     }
 
     > .preview-thumb-stage {
@@ -767,6 +711,7 @@ function rateGallery(stars: number) {
       width: 100%;
       aspect-ratio: 5 / 7;
       overflow: hidden;
+      background: var(--mj-under-page-bg);
       display: flex;
       flex-direction: column;
 
@@ -776,100 +721,93 @@ function rateGallery(stars: number) {
         display: flex;
         flex-direction: column;
       }
+    }
 
-      > .preview-page-badge {
-        position: absolute;
-        right: 6px;
-        bottom: 6px;
-        padding: 2px 6px;
-        border-radius: 6px;
-        background: rgba(0, 0, 0, 0.72);
-        color: #f9fafb;
-        font-size: 11px;
-        font-weight: 700;
-        pointer-events: none;
-      }
+    > .preview-caption {
+      padding: 2px 4px;
+      text-align: center;
+      font: 500 10px/1.2 var(--mj-font-mono);
+      color: var(--mj-label-2);
+      border-top: 0.5px solid var(--mj-separator);
+      background: var(--mj-row-alt-bg);
     }
   }
 }
 
-.comments-empty {
-  color: #9ca3af;
-  font-size: 13px;
-}
-
-.comments-list {
+.comments-section {
+  border-top: 1px solid var(--mj-separator);
   display: flex;
   flex-direction: column;
-  gap: 10px;
 
-  > .comment-item {
-    padding: 12px;
-    border-radius: 10px;
-    background: #121519;
-    border: 1px solid rgba(255, 255, 255, 0.08);
+  > .comments-empty {
+    padding: 12px 10px;
+    font-size: 12px;
+    color: var(--mj-label-2);
+  }
+
+  > .comments-list {
     display: flex;
     flex-direction: column;
-    gap: 8px;
 
-    > .comment-meta {
+    > .comment-item {
+      padding: 8px 10px;
+      border-bottom: 0.5px solid var(--mj-separator);
       display: flex;
-      flex-direction: row;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 6px;
-      font-size: 12px;
+      flex-direction: column;
+      gap: 4px;
 
-      > .comment-author-wrap {
+      &:nth-child(even) {
+        background: var(--mj-row-alt-bg);
+      }
+
+      > .comment-meta {
         display: flex;
         flex-direction: row;
+        flex-wrap: wrap;
         align-items: center;
+        justify-content: space-between;
         gap: 6px;
+        font-size: 11px;
 
-        > .comment-author {
-          font-weight: 700;
-          color: #86efac;
+        > .comment-author-wrap {
+          display: flex;
+          flex-direction: row;
+          align-items: center;
+          gap: 6px;
+
+          > .comment-author {
+            font-weight: 600;
+            color: var(--mj-label);
+          }
+
+          > .uploader-badge {
+            padding: 0 5px;
+            border-radius: 3px;
+            border: 0.5px solid var(--mj-separator);
+            background: var(--mj-fill);
+            color: var(--mj-label-2);
+            font-size: 10px;
+          }
         }
 
-        > .uploader-badge {
-          padding: 1px 7px;
-          border-radius: 999px;
-          background: rgba(46, 204, 113, 0.18);
-          color: #86efac;
-          font-size: 11px;
-          font-weight: 600;
+        > .comment-right-meta {
+          display: flex;
+          flex-direction: row;
+          gap: 8px;
+          color: var(--mj-label-2);
+          font-family: var(--mj-font-mono);
+          font-size: 10.5px;
         }
       }
 
-      > .comment-right-meta {
-        display: flex;
-        flex-direction: row;
-        align-items: center;
-        gap: 8px;
-        color: #9ca3af;
+      > .comment-body {
+        font: 400 12.5px/1.45 var(--mj-font);
+        color: var(--mj-label);
+        overflow-wrap: anywhere;
 
-        > .comment-score {
-          font-weight: 700;
-          color: #fbbf24;
+        :deep(a) {
+          text-decoration: underline;
         }
-      }
-    }
-
-    > .comment-body {
-      font-size: 13px;
-      line-height: 1.55;
-      color: #e5e7eb;
-      overflow-wrap: anywhere;
-
-      :deep(a) {
-        color: #60a5fa;
-        text-decoration: underline;
-      }
-
-      :deep(img) {
-        max-width: 100%;
-        height: auto;
       }
     }
   }

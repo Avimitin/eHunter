@@ -152,35 +152,37 @@ div {
         display: flex;
         flex-direction: column;
         position: absolute;
-        background: white;
-        border-radius: 16px;
-        width: min(520px, calc(100vw - 28px));
+        background: var(--mj-alert-bg, rgba(48, 48, 48, 0.98));
+        border: 0.5px solid var(--mj-separator, rgba(255, 255, 255, 0.14));
+        border-radius: var(--mj-radius-window, 5px);
+        width: min(460px, calc(100vw - 28px));
         min-width: 0;
         min-height: 110px;
         max-width: calc(100vw - 28px);
-        max-height: min(84dvh, 680px);
+        max-height: min(84dvh, 640px);
         left: 50%;
         top: 50%;
         transform: translate(-50%, -50%);
-        padding: 20px;
+        padding: 18px 20px;
         box-sizing: border-box;
-        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.38);
+        box-shadow: var(--mj-modal-shadow, 0 10px 30px rgba(0, 0, 0, 0.5));
 
         >h4 {
             box-sizing: border-box;
-            font-size: 20px;
+            font-size: 14px;
             text-align: left;
-            margin: 2px 0px;
-            padding-bottom: 10px;
-            color: #111827;
-            font-weight: 600;
+            margin: 0;
+            padding-bottom: 8px;
+            color: var(--mj-label, rgba(255, 255, 255, 0.85));
+            font-weight: 700;
         }
 
         >.markdown {
             display: block;
-            color: rgba(0, 0, 0, 0.82);
+            color: var(--mj-label-2, rgba(255, 255, 255, 0.72));
             text-align: left;
-            font-size: 15px;
+            font-size: 12.5px;
+            line-height: 1.45;
             overflow: auto;
             flex: 1;
             min-height: 0;
@@ -195,8 +197,13 @@ div {
             flex-shrink: 0;
 
             :deep(.flat-button > a) {
-                min-height: 36px;
+                min-height: 24px;
                 padding: 0 12px;
+                border-radius: 5px;
+                border: 0.5px solid var(--mj-control-border, rgba(255, 255, 255, 0.14));
+                background: var(--mj-control-bg, rgba(255, 255, 255, 0.18));
+                color: var(--mj-label, rgba(255, 255, 255, 0.88));
+                font-size: 12.5px;
                 display: flex;
                 flex-direction: row;
                 align-items: center;
