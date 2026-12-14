@@ -139,10 +139,20 @@ function isDevRuntimeForDownload(): boolean {
 }
 
 async function fetchBlobByGMXhr(url: string, timeoutMs = 30000): Promise<Blob> {
-    const gmXhr = (globalThis as any).GM_xmlhttpRequest
+    const gmXhr =
+        (globalThis as any).GM_xmlhttpRequest ||
+        ((globalThis as any).GM?.xmlHttpRequest
+            ? (globalThis as any).GM.xmlHttpRequest.bind((globalThis as any).GM)
+            : null)
+
     if (typeof gmXhr !== 'function') {
-        throw new Error('GM_XHR_NOT_AVAILABLE')
+        const res = await window.fetch(url)
+        if (!res.ok) {
+            throw new Error(`FETCH_HTTP_${res.status}`)
+        }
+        return await res.blob()
     }
+
     return await new Promise<Blob>((resolve, reject) => {
         gmXhr({
             method: 'GET',

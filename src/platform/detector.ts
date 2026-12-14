@@ -26,13 +26,49 @@ export function detectPlatform(): PlatformDetectionResult {
   const isEhHost = hostname === 'e-hentai.org' || hostname === 'exhentai.org'
   const isEhReaderPage = /^\/s\/[^/]+\/\d+-\d+\/?$/.test(pathname)
 
-  // EH platform: reader page only
-  if (isEhHost && isEhReaderPage) {
+  // EH platform: reader page & non-reader browse/gallery/utility pages
+  if (isEhHost) {
+    if (isEhReaderPage) {
+      return {
+        platform: Platform.EH,
+        host,
+        pathname,
+        isAlbumPage: true,
+        pageMode: 'reader'
+      }
+    }
+
+    if (/^\/g\/\d+\/[0-9a-f]+\/?$/i.test(pathname)) {
+      return {
+        platform: Platform.EH,
+        host,
+        pathname,
+        isAlbumPage: false,
+        pageMode: 'eh-gallery'
+      }
+    }
+
+    if (
+      /^\/(gallerypopups|archiver|gallerytorrents|uconfig|home|mytags|torrents|bounty|news|logs|exchange|hathperks|stats)\.php$/i.test(
+        pathname
+      ) ||
+      /^\/(lofi|mpv)\b/i.test(pathname)
+    ) {
+      return {
+        platform: Platform.EH,
+        host,
+        pathname,
+        isAlbumPage: false,
+        pageMode: 'eh-other'
+      }
+    }
+
     return {
       platform: Platform.EH,
       host,
       pathname,
-      isAlbumPage: true
+      isAlbumPage: false,
+      pageMode: 'eh-list'
     }
   }
 
@@ -44,17 +80,29 @@ export function detectPlatform(): PlatformDetectionResult {
       platform: Platform.NH,
       host,
       pathname,
-      isAlbumPage: true
+      isAlbumPage: true,
+      pageMode: 'reader'
     }
   }
 
   // Test platform: localhost or IP addresses
   if (isTestEnvironmentHost(host)) {
+    const ehunterMode = new URLSearchParams(window.location.search).get('ehunterMode')
+    if (ehunterMode === 'eh-list' || ehunterMode === 'eh-gallery') {
+      return {
+        platform: Platform.TEST,
+        host,
+        pathname,
+        isAlbumPage: false,
+        pageMode: ehunterMode
+      }
+    }
     return {
       platform: Platform.TEST,
       host,
       pathname,
-      isAlbumPage: true
+      isAlbumPage: true,
+      pageMode: 'reader'
     }
   }
 
@@ -63,6 +111,7 @@ export function detectPlatform(): PlatformDetectionResult {
     platform: null,
     host,
     pathname,
-    isAlbumPage: false
+    isAlbumPage: false,
+    pageMode: null
   }
 }

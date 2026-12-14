@@ -1,6 +1,8 @@
 import { createApp, ref, h } from 'vue'
 import TestApp from '../core/TestApp.vue'
 import LoadingView from '../core/components/LoadingView.vue'
+import EhListApp from '../core/components/browse/EhListApp.vue'
+import EhGalleryApp from '../core/components/browse/EhGalleryApp.vue'
 import '../core/style/_normalize.scss'
 import { NameAlbumService } from '../core/service/AlbumService'
 import { detectPlatform } from './platform/detector'
@@ -9,11 +11,15 @@ import { initializeWithTimeout } from './platform/initializer'
 import { applyPlatformHostActions } from './platform/hostActions'
 import PlatformService from './platform/base/service/PlatformService.js'
 import { Platform, type InitializationError } from './platform/types'
+import { isValidEhListDom, parseEhListPage } from './platform/eh/parser/ListPageParser'
+import { parseEhGalleryDetailPage } from './platform/eh/parser/GalleryDetailParser'
+import { getMockEhGalleryData, getMockEhListData } from './platform/test/mockEhBrowseData'
+import type { EhGalleryDetailData, EhListPageData } from '../core/model/ehBrowse'
 
 /// <reference types="vite-svg-loader" />
 
-// Detect platform based on current URL
 const detectionResult = detectPlatform()
+const pageMode = detectionResult.pageMode || (detectionResult.platform ? 'reader' : null)
 
 type EHunterUiBridge = {
   open: () => void
@@ -25,15 +31,23 @@ type WindowWithEHunterBridge = Window & {
   __EHUNTER_UI__?: EHunterUiBridge
 }
 
-const EHUNTER_STATUS_KEY = 'ehunter:reader:open'
+const EHUNTER_READER_STATUS_KEY = 'ehunter:reader:open'
+const EHUNTER_BROWSE_STATUS_KEY = 'ehunter:browse:open'
 const EHUNTER_SWITCH_ID = 'ehunter-switch'
+const EHUNTER_RESTORE_PILL_ID = 'ehunter-restore-pill'
 const EHUNTER_CONTAINER_ID = 'ehunter-app'
 const EHUNTER_HOST_LOCK_STYLE_ID = 'ehunter-host-viewport-lock'
-const EHUNTER_HOST_OPEN_CLASS = 'ehunter-reader-open'
+const EHUNTER_EH_OTHER_STYLE_ID = 'ehunter-eh-other-responsive'
 const EHUNTER_OPEN_DURATION_MS = 720
 const EHUNTER_CLOSE_DURATION_MS = 580
 const EHUNTER_OPEN_EASING = 'cubic-bezier(0.22, 1, 0.36, 1)'
 const EHUNTER_CLOSE_EASING = 'cubic-bezier(0.55, 0.08, 0.68, 0.53)'
+const EHUNTER_HOST_OPEN_CLASS = 'ehunter-reader-open'
+
+const activeStatusKey =
+  pageMode === 'eh-list' || pageMode === 'eh-gallery'
+    ? EHUNTER_BROWSE_STATUS_KEY
+    : EHUNTER_READER_STATUS_KEY
 
 function isMobileLike(): boolean {
   const minWidth = Math.min(
@@ -50,7 +64,7 @@ function isMobileLike(): boolean {
 }
 
 function readEHunterStatus(): boolean {
-  const value = PlatformService.storageGet(EHUNTER_STATUS_KEY, true)
+  const value = PlatformService.storageGet(activeStatusKey, true)
   if (typeof value === 'boolean') {
     return value
   }
@@ -64,7 +78,7 @@ function readEHunterStatus(): boolean {
 }
 
 function writeEHunterStatus(open: boolean): void {
-  PlatformService.storageSet(EHUNTER_STATUS_KEY, open)
+  PlatformService.storageSet(activeStatusKey, open)
 }
 
 function createEhunterSwitch(onOpen: () => void): void {
@@ -122,13 +136,110 @@ function createEhunterSwitch(onOpen: () => void): void {
   document.body.appendChild(container)
 }
 
-// Early return if no platform detected (non-album page)
-if (!detectionResult.platform) {
-  console.log('eHunter: No platform detected (non-album page), skipping initialization')
-  // Exit silently - no errors thrown per FR-006
-} else {
-  // Platform detected - initialize reader
-  console.log(`eHunter: Platform detected: ${detectionResult.platform}`)
+function createOrUpdateRestorePill(visible: boolean, onOpen: () => void): void {
+  let pill = document.getElementById(EHUNTER_RESTORE_PILL_ID) as HTMLButtonElement | null
+  if (!pill) {
+    pill = document.createElement('button')
+    pill.id = EHUNTER_RESTORE_PILL_ID
+    pill.type = 'button'
+    pill.style.position = 'fixed'
+    pill.style.right = '14px'
+    pill.style.bottom = 'calc(14px + env(safe-area-inset-bottom, 0px))'
+    pill.style.zIndex = '2147483646'
+    pill.style.height = '38px'
+    pill.style.padding = '0 14px'
+    pill.style.borderRadius = '999px'
+    pill.style.border = '1px solid rgba(46, 204, 113, 0.55)'
+    pill.style.background = '#121519'
+    pill.style.color = '#86efac'
+    pill.style.fontFamily = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+    pill.style.fontSize = '13px'
+    pill.style.fontWeight = '700'
+    pill.style.boxShadow = '0 6px 20px rgba(0, 0, 0, 0.45)'
+    pill.style.cursor = 'pointer'
+    pill.style.flexDirection = 'row'
+    pill.style.alignItems = 'center'
+    pill.style.gap = '6px'
+    pill.textContent = '● eHunter UI'
+    pill.addEventListener('click', onOpen)
+    document.body.appendChild(pill)
+  }
+  pill.style.display = visible ? 'flex' : 'none'
+}
+
+function applyEhOtherResponsiveEnhancement(): void {
+  if (isMobileLike()) {
+    let viewportMeta = document.querySelector('meta[name="viewport"]') as HTMLMetaElement | null
+    if (!viewportMeta) {
+      viewportMeta = document.createElement('meta')
+      viewportMeta.name = 'viewport'
+      viewportMeta.setAttribute('data-ehunter-managed', '1')
+      ;(document.head || document.documentElement).appendChild(viewportMeta)
+    }
+    viewportMeta.setAttribute('content', 'width=device-width, initial-scale=1, viewport-fit=cover')
+  }
+
+  if (!document.getElementById(EHUNTER_EH_OTHER_STYLE_ID)) {
+    const style = document.createElement('style')
+    style.id = EHUNTER_EH_OTHER_STYLE_ID
+    style.textContent = `
+      html, body {
+        max-width: 100% !important;
+        overflow-x: hidden !important;
+      }
+      div.ido, div.dp, div.gm, div.gtb, #gdo, #asm, #gnd, #outer, table.itg, #nb {
+        min-width: 0 !important;
+        max-width: 100% !important;
+        box-sizing: border-box !important;
+      }
+      #nb {
+        display: flex !important;
+        flex-direction: row !important;
+        flex-wrap: wrap !important;
+        height: auto !important;
+        gap: 4px 8px !important;
+        padding: 6px 8px !important;
+      }
+      @media (max-width: 767px) {
+        body {
+          font-size: 13px !important;
+        }
+        input[type="text"], input[type="search"], select, textarea {
+          max-width: 100% !important;
+          box-sizing: border-box !important;
+        }
+      }
+    `
+    ;(document.head || document.documentElement).appendChild(style)
+  }
+}
+
+function whenDomReady(fn: () => void): void {
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', fn, { once: true })
+  } else {
+    fn()
+  }
+}
+
+function bootEHunter(): void {
+  if (!detectionResult.platform || !pageMode) {
+    console.log('eHunter: No platform detected (non-album page), skipping initialization')
+    return
+  }
+
+  console.log(`eHunter: Platform detected: ${detectionResult.platform} (${pageMode})`)
+
+  if (pageMode === 'eh-other') {
+    applyEhOtherResponsiveEnhancement()
+    return
+  }
+
+  if (pageMode === 'eh-list' && detectionResult.platform === Platform.EH && !isValidEhListDom(document)) {
+    console.log('eHunter: Non-standard EH list DOM detected, applying lightweight responsive style only')
+    applyEhOtherResponsiveEnhancement()
+    return
+  }
 
   let isMounted = false
   let hostActionsApplied = false
@@ -136,6 +247,22 @@ if (!detectionResult.platform) {
   let originalViewportContent: string | null = null
   let hadViewportMeta = false
   let viewportAdjusted = false
+  let parsedListData: EhListPageData | null = null
+  let parsedGalleryData: EhGalleryDetailData | null = null
+
+  const ensureParsedBrowseData = (): void => {
+    if (pageMode === 'eh-list' && !parsedListData) {
+      parsedListData =
+        detectionResult.platform === Platform.TEST
+          ? getMockEhListData()
+          : parseEhListPage(document, window.location.href)
+    } else if (pageMode === 'eh-gallery' && !parsedGalleryData) {
+      parsedGalleryData =
+        detectionResult.platform === Platform.TEST
+          ? getMockEhGalleryData()
+          : parseEhGalleryDetailPage(document, window.location.href)
+    }
+  }
 
   const ensureHostViewportLockStyle = (): void => {
     if (document.getElementById(EHUNTER_HOST_LOCK_STYLE_ID)) {
@@ -153,7 +280,7 @@ if (!detectionResult.platform) {
         margin: 0 !important;
         padding: 0 !important;
       }
-      html.${EHUNTER_HOST_OPEN_CLASS} > body > *:not(#${EHUNTER_CONTAINER_ID}):not(#${EHUNTER_SWITCH_ID}) {
+      html.${EHUNTER_HOST_OPEN_CLASS} > body > *:not(#${EHUNTER_CONTAINER_ID}):not(#${EHUNTER_SWITCH_ID}):not(#${EHUNTER_RESTORE_PILL_ID}) {
         display: none !important;
       }
     `
@@ -232,6 +359,7 @@ if (!detectionResult.platform) {
   }
 
   const ensureMounted = (): HTMLElement => {
+    ensureParsedBrowseData()
     let container = document.getElementById(EHUNTER_CONTAINER_ID)
     if (!container) {
       container = document.createElement('div')
@@ -248,76 +376,113 @@ if (!detectionResult.platform) {
       container.style.transitionProperty = 'top'
       container.style.transitionDuration = `${EHUNTER_OPEN_DURATION_MS}ms`
       container.style.transitionTimingFunction = EHUNTER_OPEN_EASING
-      container.style.background = '#333333'
       container.style.zIndex = '2147483647'
-      container.style.top = '-100%'
       container.style.left = '0'
-      container.style.visibility = 'hidden'
-      container.style.pointerEvents = 'none'
+
+      if (pageMode === 'eh-list' || pageMode === 'eh-gallery') {
+        container.style.background = '#121519'
+        container.style.overflowY = 'auto'
+        container.style.overflowX = 'hidden'
+        container.style.setProperty('-webkit-overflow-scrolling', 'touch')
+        container.style.setProperty('scrollbar-width', 'thin')
+        container.style.setProperty('scrollbar-color', 'rgba(255, 255, 255, 0.22) transparent')
+        container.style.top = '0'
+        container.style.visibility = 'hidden'
+        container.style.pointerEvents = 'none'
+      } else {
+        container.style.background = '#333333'
+        container.style.top = '-100%'
+        container.style.visibility = 'hidden'
+        container.style.pointerEvents = 'none'
+      }
+
       document.body.appendChild(container)
     }
 
     if (!isMounted) {
-      const app = createApp({
-        setup() {
-          const isLoading = ref(true)
-          const error = ref<InitializationError | null>(null)
+      const handleClose = (): void => {
+        writeEHunterStatus(false)
+        toggleEHunterView(false)
+      }
 
-          const init = async () => {
-            try {
-              if (!hostActionsApplied) {
-                applyPlatformHostActions(detectionResult.platform!)
-                hostActionsApplied = true
-              }
-
-              const albumService = createPlatformService(detectionResult.platform!)
-              app.provide(NameAlbumService, albumService)
-              await initializeWithTimeout(albumService, detectionResult.platform!)
-              isLoading.value = false
-            } catch (err) {
-              isLoading.value = false
-              error.value = err as InitializationError
-              console.error('eHunter initialization failed:', {
-                message: error.value.message,
-                stack: error.value.stack,
-                platform: error.value.platform,
-                url: error.value.url,
-                timestamp: error.value.timestamp
+      if (pageMode === 'eh-list' || pageMode === 'eh-gallery') {
+        const browseApp = createApp({
+          setup() {
+            return {
+              listData: parsedListData,
+              galleryData: parsedGalleryData,
+              handleClose
+            }
+          },
+          render() {
+            if (pageMode === 'eh-list' && this.listData) {
+              return h(EhListApp, {
+                data: this.listData,
+                onClose: this.handleClose
               })
             }
-          }
-
-          init()
-
-          const handleClose = () => {
-            writeEHunterStatus(false)
-            restoreMobileViewportOnClose()
-            document.body.style.overflow = ''
-            const root = document.getElementById(EHUNTER_CONTAINER_ID)
-            if (root) {
-              root.style.top = '-100%'
-              scheduleHideContainer(root, EHUNTER_CLOSE_DURATION_MS)
+            if (pageMode === 'eh-gallery' && this.galleryData) {
+              return h(EhGalleryApp, {
+                data: this.galleryData,
+                onClose: this.handleClose
+              })
             }
+            return null
           }
+        })
+        browseApp.mount(`#${EHUNTER_CONTAINER_ID}`)
+      } else {
+        const app = createApp({
+          setup() {
+            const isLoading = ref(true)
+            const error = ref<InitializationError | null>(null)
 
-          return {
-            isLoading,
-            error,
-            handleClose
+            const init = async () => {
+              try {
+                if (!hostActionsApplied) {
+                  applyPlatformHostActions(detectionResult.platform!)
+                  hostActionsApplied = true
+                }
+
+                const albumService = createPlatformService(detectionResult.platform!)
+                app.provide(NameAlbumService, albumService)
+                await initializeWithTimeout(albumService, detectionResult.platform!)
+                isLoading.value = false
+              } catch (err) {
+                isLoading.value = false
+                error.value = err as InitializationError
+                console.error('eHunter initialization failed:', {
+                  message: error.value.message,
+                  stack: error.value.stack,
+                  platform: error.value.platform,
+                  url: error.value.url,
+                  timestamp: error.value.timestamp
+                })
+              }
+            }
+
+            init()
+
+            return {
+              isLoading,
+              error,
+              handleClose
+            }
+          },
+          render() {
+            return h(LoadingView, {
+              isLoading: this.isLoading,
+              error: this.error,
+              onClose: this.handleClose
+            }, {
+              default: () => h(TestApp)
+            })
           }
-        },
-        render() {
-          return h(LoadingView, {
-            isLoading: this.isLoading,
-            error: this.error,
-            onClose: this.handleClose
-          }, {
-            default: () => h(TestApp)
-          })
-        }
-      })
+        })
 
-      app.mount(`#${EHUNTER_CONTAINER_ID}`)
+        app.mount(`#${EHUNTER_CONTAINER_ID}`)
+      }
+
       isMounted = true
     }
 
@@ -330,6 +495,23 @@ if (!detectionResult.platform) {
     }
     const container = ensureMounted()
     clearHideTimer()
+    document.body.style.overflow = show ? 'hidden' : ''
+
+    if (pageMode === 'eh-list' || pageMode === 'eh-gallery') {
+      createOrUpdateRestorePill(!show, openEHunter)
+      container.style.transitionDuration = '180ms'
+      if (show) {
+        container.style.visibility = 'visible'
+        container.style.pointerEvents = 'auto'
+        container.style.top = '0'
+      } else {
+        restoreMobileViewportOnClose()
+        container.style.top = '-100%'
+        scheduleHideContainer(container, 180)
+      }
+      return
+    }
+
     container.style.transitionProperty = 'top'
     container.style.transitionDuration = show
       ? `${EHUNTER_OPEN_DURATION_MS}ms`
@@ -337,7 +519,6 @@ if (!detectionResult.platform) {
     container.style.transitionTimingFunction = show
       ? EHUNTER_OPEN_EASING
       : EHUNTER_CLOSE_EASING
-    document.body.style.overflow = show ? 'hidden' : ''
 
     if (show) {
       container.style.visibility = 'visible'
@@ -373,5 +554,9 @@ if (!detectionResult.platform) {
 
   if (readEHunterStatus()) {
     openEHunter()
+  } else if (pageMode === 'eh-list' || pageMode === 'eh-gallery') {
+    createOrUpdateRestorePill(true, openEHunter)
   }
 }
+
+whenDomReady(bootEHunter)

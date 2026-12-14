@@ -16,6 +16,8 @@ export enum Platform {
   TEST = 'TEST'
 }
 
+export type PageMode = 'reader' | 'eh-gallery' | 'eh-list' | 'eh-other' | null
+
 /**
  * Platform detection result
  */
@@ -28,6 +30,8 @@ export interface PlatformDetectionResult {
   pathname: string
   /** Whether current page is an album view page */
   isAlbumPage: boolean
+  /** Detected UI page mode */
+  pageMode?: PageMode
 }
 
 export type InitializationStepStatus = 'pending' | 'success' | 'failed'

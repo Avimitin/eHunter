@@ -833,5 +833,180 @@ export default <any>{
       cn: '重置缩放',
       en: 'Reset zoom',
       jp: 'ズームリセット'
+    },
+    originalUi: {
+      cn: '原版页面',
+      en: 'Original UI',
+      jp: '元のUI'
+    },
+    ehunterUi: {
+      cn: 'eHunter 界面',
+      en: 'eHunter UI',
+      jp: 'eHunter UI'
+    },
+    searchPlaceholder: {
+      cn: '搜索标题、作者、标签...',
+      en: 'Search keywords, artists, tags...',
+      jp: 'キーワード・作者・タグを検索...'
+    },
+    searchBtn: {
+      cn: '搜索',
+      en: 'Search',
+      jp: '検索'
+    },
+    clearBtn: {
+      cn: '清空',
+      en: 'Clear',
+      jp: 'クリア'
+    },
+    categories: {
+      cn: '分类过滤',
+      en: 'Categories',
+      jp: 'カテゴリ'
+    },
+    selectAll: {
+      cn: '全选',
+      en: 'All',
+      jp: 'すべて'
+    },
+    invertSelection: {
+      cn: '反选',
+      en: 'Invert',
+      jp: '反転'
+    },
+    advancedOptions: {
+      cn: '高级筛选',
+      en: 'Advanced Filters',
+      jp: '詳細フィルタ'
+    },
+    minRating: {
+      cn: '最低评分',
+      en: 'Min Rating',
+      jp: '最低評価'
+    },
+    anyRating: {
+      cn: '不限',
+      en: 'Any',
+      jp: '指定なし'
+    },
+    pageRange: {
+      cn: '页数范围',
+      en: 'Pages',
+      jp: 'ページ数'
+    },
+    requireTorrent: {
+      cn: '仅含种子',
+      en: 'Has Torrent',
+      jp: 'トレントあり'
+    },
+    browseExpunged: {
+      cn: '显示已删除',
+      en: 'Expunged',
+      jp: '削除済みを表示'
+    },
+    disableFilters: {
+      cn: '忽略自定义过滤',
+      en: 'Bypass Filters',
+      jp: 'フィルタ無効化'
+    },
+    gridView: {
+      cn: '卡片视图',
+      en: 'Grid',
+      jp: 'グリッド'
+    },
+    listView: {
+      cn: '列表视图',
+      en: 'List',
+      jp: 'リスト'
+    },
+    jumpSeek: {
+      cn: '跳转/日期',
+      en: 'Jump / Seek',
+      jp: '移動 / 日付'
+    },
+    applyBtn: {
+      cn: '应用',
+      en: 'Apply',
+      jp: '適用'
+    },
+    noResults: {
+      cn: '未找到匹配的画廊',
+      en: 'No matching galleries found',
+      jp: '一致するギャラリーが見つかりません'
+    },
+    startReading: {
+      cn: '开始阅读',
+      en: 'Start Reading',
+      jp: '読み始める'
+    },
+    favoritesBtn: {
+      cn: '收藏',
+      en: 'Favorite',
+      jp: 'お気に入り'
+    },
+    favoritedBtn: {
+      cn: '已收藏',
+      en: 'Favorited',
+      jp: 'お気に入り済'
+    },
+    torrentsBtn: {
+      cn: '种子',
+      en: 'Torrents',
+      jp: 'トレント'
+    },
+    archiveBtn: {
+      cn: '归档下载',
+      en: 'Archive',
+      jp: 'アーカイブ'
+    },
+    galleryInfo: {
+      cn: '画廊信息',
+      en: 'Gallery Info',
+      jp: 'ギャラリー情報'
+    },
+    tagsTitle: {
+      cn: '标签',
+      en: 'Tags',
+      jp: 'タグ'
+    },
+    showAllTags: {
+      cn: '展开全部标签',
+      en: 'Show All Tags',
+      jp: 'すべてのタグを表示'
+    },
+    collapseTags: {
+      cn: '收起标签',
+      en: 'Show Fewer Tags',
+      jp: 'タグを折りたたむ'
+    },
+    previewPages: {
+      cn: '页面预览',
+      en: 'Page Previews',
+      jp: 'ページプレビュー'
+    },
+    commentsTitle: {
+      cn: '评论',
+      en: 'Comments',
+      jp: 'コメント'
+    },
+    noComments: {
+      cn: '暂无评论',
+      en: 'No comments yet',
+      jp: 'コメントはありません'
+    },
+    uploaderComment: {
+      cn: '上传者评论',
+      en: 'Uploader',
+      jp: '投稿者'
+    },
+    openInNewTab: {
+      cn: '新标签页打开',
+      en: 'Open in New Tab',
+      jp: '新しいタブで開く'
+    },
+    backToList: {
+      cn: '返回列表',
+      en: 'Back',
+      jp: '戻る'
     }
 }

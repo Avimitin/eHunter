@@ -23,11 +23,18 @@ const userscriptBanner = `// ==UserScript==
 // @match        https://e-hentai.org/*
 // @match        https://nhentai.net/*
 // @connect      hath.network
+// @connect      ehgt.org
 // @connect      nhentai.net
 // @connect      githubusercontent.com
 // @connect      jp.animesales.xyz
 // @grant        GM_xmlhttpRequest
+// @grant        GM.xmlHttpRequest
 // @grant        GM_download
+// @grant        GM_getValue
+// @grant        GM_setValue
+// @grant        GM_deleteValue
+// @grant        GM_listValues
+// @run-at       document-end
 // @license      MIT
 // ==/UserScript==`
 
@@ -44,13 +51,14 @@ const prependUserscriptBannerPlugin = (): Plugin => ({
 
     const outputDir = outputOptions.dir ?? 'dist'
     const outputPath = join(outputDir, 'ehunter.iife.js')
-    const code = readFileSync(outputPath, 'utf-8')
+    const userScriptPath = join(outputDir, 'ehunter.user.js')
+    const rawCode = readFileSync(outputPath, 'utf-8')
+    const banneredCode = rawCode.startsWith('// ==UserScript==')
+      ? rawCode
+      : `${userscriptBanner}\n${rawCode}`
 
-    if (code.startsWith('// ==UserScript==')) {
-      return null
-    }
-
-    writeFileSync(outputPath, `${userscriptBanner}\n${code}`, 'utf-8')
+    writeFileSync(outputPath, banneredCode, 'utf-8')
+    writeFileSync(userScriptPath, banneredCode, 'utf-8')
 
     return null
   }
@@ -58,6 +66,7 @@ const prependUserscriptBannerPlugin = (): Plugin => ({
 
 // https://vitejs.dev/config/
 export default defineConfig({
+  publicDir: false,
   plugins: [vue(), cssInjectedByJsPlugin(), svgLoader(), prependUserscriptBannerPlugin()],
   resolve: {
     alias: {

@@ -92,10 +92,17 @@ export default {
     },
     fetch(url, option) {
         /* eslint-disable camelcase */
-        if (typeof GM_info !== 'undefined' && GM_info.version) { // the ENV is Tampermonkey
+        const method = option?.method || 'GET';
+        let isSameOrigin = false;
+        try {
+            isSameOrigin = new URL(url, window.location.href).origin === window.location.origin;
+        } catch (e) {
+        }
+
+        if (typeof GM_info !== 'undefined' && GM_info.version && typeof GM_xmlhttpRequest === 'function') {
             return new Promise((resolve, reject) => {
                 GM_xmlhttpRequest({
-                    method: option.method,
+                    method,
                     url,
                     onload: x => {
                         let responseText = x.responseText;
@@ -109,8 +116,27 @@ export default {
                     }
                 });
             });
-        } else { // the ENV is Chrome or Firefox
-            return window.fetch(url, option);
         }
+
+        if (!isSameOrigin && typeof GM !== 'undefined' && GM && typeof GM.xmlHttpRequest === 'function') {
+            return new Promise((resolve, reject) => {
+                GM.xmlHttpRequest({
+                    method,
+                    url,
+                    onload: x => {
+                        let responseText = x.responseText;
+                        x.text = async function() {
+                            return responseText;
+                        }
+                        resolve(x);
+                    },
+                    onerror: e => {
+                        reject(`GM.xhr error, ${e.status}`);
+                    }
+                });
+            });
+        }
+
+        return window.fetch(url, option);
     }
 };

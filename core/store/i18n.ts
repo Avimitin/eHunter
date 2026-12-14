@@ -8,7 +8,7 @@ for (let key in i18nText) {
     }
 }
 
-export const lang = ref('')
+export const lang = ref<string>('en')
 let uaLang = navigator.language.toLowerCase()
 switch (true) {
     case uaLang.startsWith('en'):
@@ -20,11 +20,18 @@ switch (true) {
     case uaLang.endsWith('jp') || uaLang.startsWith('ja'):
         lang.value = 'jp'
         break
+    default:
+        lang.value = 'en'
+        break
 }
 
 export const i18n = computed(() => {
-    return langMap[lang.value]
+    return langMap[lang.value] || langMap.en
 })
+
+export function setLang(nextLang: 'cn' | 'en' | 'jp') {
+    lang.value = nextLang
+}
 
 export const layoutI18nKeys = {
     dockLeft: 'dockLeft',
