@@ -17,7 +17,10 @@ const userscriptBanner = `// ==UserScript==
 // @namespace    http://tampermonkey.net/
 // @version      ${pkg.version}
 // @description  This extension provides a scroll mode and book mode to e-hentai/exhentai/nhentai, for the best reading experince!  此扩展为e-hentai/exhentai/nhentai提供一个滚动模式和书本模式, 提供良好的阅读体验.
-// @supportURL   https://github.com/hanFengSan/eHunter/issues
+// @homepageURL  https://github.com/Avimitin/eHunter
+// @supportURL   https://github.com/Avimitin/eHunter/issues
+// @downloadURL  https://github.com/Avimitin/eHunter/releases/latest/download/ehunter.user.js
+// @updateURL    https://github.com/Avimitin/eHunter/releases/latest/download/ehunter.meta.js
 // @author       Alex Chen
 // @match        https://exhentai.org/*
 // @match        https://e-hentai.org/*
@@ -26,7 +29,6 @@ const userscriptBanner = `// ==UserScript==
 // @connect      ehgt.org
 // @connect      nhentai.net
 // @connect      githubusercontent.com
-// @connect      jp.animesales.xyz
 // @grant        GM_xmlhttpRequest
 // @grant        GM.xmlHttpRequest
 // @grant        GM_download
@@ -52,6 +54,7 @@ const prependUserscriptBannerPlugin = (): Plugin => ({
     const outputDir = outputOptions.dir ?? 'dist'
     const outputPath = join(outputDir, 'ehunter.iife.js')
     const userScriptPath = join(outputDir, 'ehunter.user.js')
+    const metaScriptPath = join(outputDir, 'ehunter.meta.js')
     const rawCode = readFileSync(outputPath, 'utf-8')
     const banneredCode = rawCode.startsWith('// ==UserScript==')
       ? rawCode
@@ -59,6 +62,7 @@ const prependUserscriptBannerPlugin = (): Plugin => ({
 
     writeFileSync(outputPath, banneredCode, 'utf-8')
     writeFileSync(userScriptPath, banneredCode, 'utf-8')
+    writeFileSync(metaScriptPath, `${userscriptBanner}\n`, 'utf-8')
 
     return null
   }

@@ -2,6 +2,11 @@ type SupportedLang = 'cn' | 'en' | 'jp'
 
 const versionNotesTemplate: Record<SupportedLang, string> = {
     cn: `
+### v4.0.0 说明
+* 全新 macOS Mojave（Dark / Light Aqua）高密度桌面与移动端 UI，覆盖画廊列表、Watched、Popular、Favorites、画廊详情与移动端 My Tags 页面
+* 移动端底部拇指区导航栏支持左手 / 右手模式切换，整合筛选弹窗、最近搜索记录、可配置网格/预览列数，以及前置主题色圆点的高对比度关注标签
+* 新增移动端收藏夹底部栏与原生收藏弹窗，修复高分辨率原图加载与 RTL 书页翻页动画，阅读器返回按钮可直接回到画廊详情页
+
 ### v3.1.0 说明
 * 新增放大镜功能（滚动模式：鼠标左键点击图片打开，书页模式：屏幕中间区域点击图片打开）
 * 支持快捷键自定义（入口：更多设置）
@@ -17,9 +22,14 @@ const versionNotesTemplate: Record<SupportedLang, string> = {
 
 ### iPhone / iPad 支持
 * 目前在 iOS 15/iPadOS 15 上可运行油猴脚本/userscript，因此 eHunter 也可在 iPhone / iPad 使用
-* 使用指南: [链接](https://github.com/hanFengSan/eHunter/blob/master/misc/iphone_ipad_cn.md)
+* 使用指南: [链接](https://github.com/Avimitin/eHunter/blob/master/misc/iphone_ipad_cn.md)
 `,
     en: `
+### v4.0.0 Notes
+* Dense macOS Mojave (Dark / Light Aqua) UI across reader and non-reader E-Hentai pages (Browse, Watched, Popular, Favorites, Gallery Detail, and mobile My Tags)
+* Mobile thumb-zone bottom dock with Left-Hand / Right-Hand mode, unified Filter & Recent Searches sheet, configurable Grid/Preview columns, and leading accent-dot watched tags
+* Mobile Favorites folder strip & native Add-to-Favorites sheet, high-res reader image loading & RTL page-flip fixes, and direct Back-to-Detail navigation
+
 ### v3.1.0 Notes
 * Added a magnifier feature (Scroll Mode: left-click an image to open; Book Mode: click an image in the center area of the screen to open)
 * Added customizable keyboard shortcuts (entry: More Settings)
@@ -35,9 +45,14 @@ const versionNotesTemplate: Record<SupportedLang, string> = {
 
 ### iPhone / iPad Support
 * Userscripts can run on iOS 15 / iPadOS 15, so eHunter is now available on iPhone and iPad
-* Guide: [Link](https://github.com/hanFengSan/eHunter/blob/master/misc/iphone_ipad_en.md)
+* Guide: [Link](https://github.com/Avimitin/eHunter/blob/master/misc/iphone_ipad_en.md)
 `,
     jp: `
+### v4.0.0 リリースノート
+* リーダーおよび非リーダー E-Hentai ページ（Browse、Watched、Popular、Favorites、ギャラリー詳細、モバイル My Tags）向けの macOS Mojave（Dark / Light Aqua）高密度 UI を刷新
+* モバイル下部ドックに左手/右手モード切替、統合フィルター＆最近の検索シート、グリッド/プレビュー列数設定、アクセントカラー丸点付きウォッチタグを追加
+* モバイルお気に入りバー＆追加シート、高解像度リーダー画像取得と RTL ページめくり修正、ギャラリー詳細への直接戻る操作に対応
+
 ### v3.1.0 リリースノート
 * 拡大鏡機能を追加（スクロールモード: 画像を左クリックで起動、ブックモード: 画面中央エリアの画像をクリックで起動）
 * ショートカットキーのカスタマイズに対応（入口: 「詳細設定」）
@@ -53,7 +68,7 @@ const versionNotesTemplate: Record<SupportedLang, string> = {
 
 ### iPhone / iPad 対応
 * iOS 15 / iPadOS 15 では userscript が動作するため、eHunter を iPhone / iPad でも利用できます
-* ガイド: [リンク](https://github.com/hanFengSan/eHunter/blob/master/misc/iphone_ipad_jp.md)
+* ガイド: [リンク](https://github.com/Avimitin/eHunter/blob/master/misc/iphone_ipad_jp.md)
 `,
 }
 

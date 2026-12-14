@@ -1,7 +1,7 @@
 export default {
-    version: '2.8.0',
-    homePage: 'https://github.com/hanFengSan/eHunter',
-    email: 'c360785655@gmail.com',
-    updateServer1: 'https://jp.animesales.xyz/ehunter/update.json',
-    updateServer2: 'https://jp.animesales.xyz/ehunter/update.json'
+    version: '4.0.0',
+    homePage: 'https://github.com/Avimitin/eHunter',
+    email: 'dev@avimit.in',
+    updateServer1: 'https://raw.githubusercontent.com/Avimitin/eHunter/master/update.json',
+    updateServer2: ''
 };

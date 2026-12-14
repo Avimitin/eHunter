@@ -1,19 +1,19 @@
-[中文版](https://github.com/hanFengSan/eHunter/blob/master/README_CN.md)
+[中文版](https://github.com/Avimitin/eHunter/blob/master/README_CN.md)
 
 # eHunter
 Provide scroll mode and book mode for a better reading experience.
 
 # Preview
-<img src="https://raw.githubusercontent.com/hanFengSan/eHunter/master/github_image/github_preview_4.png" style="width: 800px; display: block; padding: 10px;"/>
-<img src="https://raw.githubusercontent.com/hanFengSan/eHunter/master/github_image/github_preview_5_1.png" style="width: 800px; display: block; padding: 10px;"/>
-<img src="https://raw.githubusercontent.com/hanFengSan/eHunter/master/github_image/github_preview_3.jpg" style="width: 800px; display: block; padding: 10px;"/>
+<img src="https://raw.githubusercontent.com/Avimitin/eHunter/master/github_image/github_preview_4.png" style="width: 800px; display: block; padding: 10px;"/>
+<img src="https://raw.githubusercontent.com/Avimitin/eHunter/master/github_image/github_preview_5_1.png" style="width: 800px; display: block; padding: 10px;"/>
+<img src="https://raw.githubusercontent.com/Avimitin/eHunter/master/github_image/github_preview_3.jpg" style="width: 800px; display: block; padding: 10px;"/>
 
 # Use on iPhone and iPad
 eHunter can run on iPhone and iPad. See the guides below:
 
-CN: [Link](https://github.com/hanFengSan/eHunter/blob/master/misc/iphone_ipad_cn.md)
-EN: [Link](https://github.com/hanFengSan/eHunter/blob/master/misc/iphone_ipad_en.md)
-JP: [Link](https://github.com/hanFengSan/eHunter/blob/master/misc/iphone_ipad_jp.md)
+CN: [Link](https://github.com/Avimitin/eHunter/blob/master/misc/iphone_ipad_cn.md)
+EN: [Link](https://github.com/Avimitin/eHunter/blob/master/misc/iphone_ipad_en.md)
+JP: [Link](https://github.com/Avimitin/eHunter/blob/master/misc/iphone_ipad_jp.md)
 
 ## Implementation Overview
 eHunter creates a new node on the original page and mounts Vue to that node.
@@ -21,7 +21,8 @@ Content crawling/parsing is handled by fetch-based logic.
 The architecture isolates platform-specific behavior from reader UI logic, making migration to other comic platforms easier.
 
 ## Install
-Tampermonkey/userscript: [openuserjs](https://openuserjs.org/scripts/alexchen/eHunter)
+- 1-click Userscript install (Tampermonkey / Violentmonkey / iOS Userscripts): [ehunter.user.js](https://github.com/Avimitin/eHunter/releases/latest/download/ehunter.user.js)
+- All Releases: [GitHub Releases](https://github.com/Avimitin/eHunter/releases)
 
 ## Run
 1. Run `npm install`, then `npm run dev` for development mode.

@@ -1,55 +1,55 @@
 {
     "cn":{
-        "title":"新版本: v3.1.0",
-        "version":"3.1.0",
-        "text":"### v3.1.0\n- 新增放大镜功能（滚动模式：左键点击图片打开；书页模式：点击屏幕中间区域图片打开）\n- 支持快捷键自定义（入口：更多设置）\n- 修复「快捷设置」中的拖拽功能\n\n### v3.0.0 重点\n- 支持图片打包下载\n- 支持 iOS / iPad（移动端体验优化）\n- 图片加载失败时支持自动换源重试",
-        "time":1772323200000,
+        "title":"新版本: v4.0.0",
+        "version":"4.0.0",
+        "text":"### v4.0.0\n- 全新 macOS Mojave（深色 / 浅色 Aqua）高密度 UI，覆盖浏览列表、Watched、Popular、Favorites、画廊详情与移动端 My Tags\n- 移动端底部拇指操作栏支持左手/右手模式切换、最近搜索记录、网格/预览列数配置、以及前置强调色圆点标签\n- 新增移动端原生收藏弹窗与底部收藏栏，修复原图读取与 RTL 书页翻页动画，阅读器返回直达画廊详情",
+        "time":1797264000000,
         "duration":432000000,
         "always":true,
         "operations":[
             {
                 "name":"油猴/暴力猴脚本更新",
-                "url":"https://openuserjs.org/scripts/alexchen/eHunter"
+                "url":"https://github.com/Avimitin/eHunter/releases/latest/download/ehunter.user.js"
             },
             {
-                "name":"iOS脚本下载",
-                "url":"https://github.com/hanFengSan/eHunter/releases"
+                "name":"iOS / GitHub 发布页下载",
+                "url":"https://github.com/Avimitin/eHunter/releases/latest"
             }
         ]
     },
     "en":{
-        "title":"New version: v3.1.0",
-        "version":"3.1.0",
-        "text":"### v3.1.0\n- Added a magnifier feature (Scroll Mode: left-click an image to open; Book Mode: click an image in the center area of the screen to open)\n- Added customizable keyboard shortcuts (entry: More Settings)\n- Fixed drag behavior in Quick Settings\n\n### v3.0.0 Highlights\n- Added image bundle download\n- Added iOS / iPad support (improved mobile experience)\n- Added automatic retry with alternative sources when image loading fails",
-        "time":1772323200000,
+        "title":"New version: v4.0.0",
+        "version":"4.0.0",
+        "text":"### v4.0.0\n- Dense macOS Mojave (Dark / Light Aqua) UI across reader and non-reader pages (Browse, Watched, Popular, Favorites, Gallery Detail, and mobile My Tags)\n- Mobile thumb-zone bottom dock with Left-Hand / Right-Hand mode, Recent Searches, configurable Grid/Preview columns, and leading accent-dot watched tags\n- Native mobile Favorites strip & Add-to-Favorites sheet, high-res reader image fixes, RTL flip fix, and direct Back-to-Detail navigation",
+        "time":1797264000000,
         "duration":432000000,
         "always":true,
         "operations":[
             {
-                "name":"Tampermonkey/Violentmonkey script update",
-                "url":"https://openuserjs.org/scripts/alexchen/eHunter"
+                "name":"Install / Update Userscript",
+                "url":"https://github.com/Avimitin/eHunter/releases/latest/download/ehunter.user.js"
             },
             {
-                "name":"iOS script download",
-                "url":"https://github.com/hanFengSan/eHunter/releases"
+                "name":"iOS / GitHub Releases",
+                "url":"https://github.com/Avimitin/eHunter/releases/latest"
             }
         ]
     },
     "jp":{
-        "title":"新バージョン: v3.1.0",
-        "version":"3.1.0",
-        "text":"### v3.1.0\n- 拡大鏡機能を追加（スクロールモード: 画像を左クリックで起動、ブックモード: 画面中央エリアの画像をクリックで起動）\n- ショートカットキーのカスタマイズに対応（入口: 詳細設定）\n- クイック設定のドラッグ挙動を修正\n\n### v3.0.0 の主な更新\n- 画像の一括ダウンロードに対応\n- iOS / iPad 対応（モバイル体験を改善）\n- 画像読み込み失敗時に別ソースで自動再試行",
-        "time":1772323200000,
+        "title":"新バージョン: v4.0.0",
+        "version":"4.0.0",
+        "text":"### v4.0.0\n- リーダーおよび非リーダーページ（Browse、Watched、Popular、Favorites、ギャラリー詳細、モバイル My Tags）向け macOS Mojave UI 刷新\n- モバイル下部ドックの左手/右手モード切替、最近の検索、列数設定、アクセント丸点付きタグを追加\n- モバイルお気に入りバー＆追加シート、高解像度画像読み込み・RTL ページめくり修正、詳細画面への直接戻るに対応",
+        "time":1797264000000,
         "duration":432000000,
         "always":true,
         "operations":[
             {
-                "name":"Tampermonkey/Violentmonkey スクリプト更新",
-                "url":"https://openuserjs.org/scripts/alexchen/eHunter"
+                "name":"スクリプト更新・インストール",
+                "url":"https://github.com/Avimitin/eHunter/releases/latest/download/ehunter.user.js"
             },
             {
-                "name":"iOS スクリプトダウンロード",
-                "url":"https://github.com/hanFengSan/eHunter/releases"
+                "name":"iOS / GitHub Releases",
+                "url":"https://github.com/Avimitin/eHunter/releases/latest"
             }
         ]
     }
