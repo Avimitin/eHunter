@@ -5,30 +5,11 @@
     :data-accent="mojaveState.accent"
     :data-hand="mojaveState.handedness"
   >
-    <EhMojaveMenuBar
-      mode="gallery"
-      :show-inspector="showInspector"
-      :can-back="true"
-      :has-start-read="Boolean(data.firstReadUrl)"
-      :has-fav="Boolean(data.favPopupUrl)"
-      :has-torrents="Boolean(data.torrentPopupUrl)"
-      :has-archive="Boolean(data.archivePopupUrl)"
-      @close-original="$emit('close')"
-      @toggle-inspector="showInspector = !showInspector"
-      @go-back="handleBack"
-      @start-reading="openFirstPage"
-      @open-favorites="openModal(i18n.favoritesBtn, data.favPopupUrl)"
-      @open-torrents="openModal(i18n.torrentsBtn, data.torrentPopupUrl)"
-      @open-archive="openModal(i18n.archiveBtn, data.archivePopupUrl)"
-    />
-
     <EhBrowseHeader
       mode="gallery"
       :title-text="data.title"
       :show-back="true"
-      :show-inspector="showInspector"
       @close="$emit('close')"
-      @toggle-inspector="showInspector = !showInspector"
       @open-mobile-prefs="showMobilePrefsSheet = true"
     />
 
@@ -674,7 +655,6 @@ import {
 import { isPhoneViewport } from '../../utils/mobileViewport'
 import PlatformService from '../../../src/platform/base/service/PlatformService.js'
 import ThumbView from '../ThumbView.vue'
-import EhMojaveMenuBar from './EhMojaveMenuBar.vue'
 import EhBrowseHeader from './EhBrowseHeader.vue'
 import EhPaginationBar from './EhPaginationBar.vue'
 import EhActionModal from './EhActionModal.vue'
@@ -870,10 +850,7 @@ function openModalFromPrefs(title: string, url?: string) {
 function handleKeyboardShortcuts(e: KeyboardEvent) {
   const mod = e.metaKey || e.ctrlKey
   if (!mod) return
-  if (e.altKey && e.key.toLowerCase() === 'i') {
-    e.preventDefault()
-    showInspector.value = !showInspector.value
-  } else if (e.key.toLowerCase() === 'w') {
+  if (e.key.toLowerCase() === 'w') {
     e.preventDefault()
     emit('close')
   }

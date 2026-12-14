@@ -6,24 +6,6 @@
     :data-hand="mojaveState.handedness"
     :data-section="data.sectionType || 'home'"
   >
-    <EhMojaveMenuBar
-      mode="list"
-      :view-mode="viewMode"
-      :show-sidebar="showSidebar"
-      :show-filter-bar="showFilterBar"
-      :show-inspector="showInspector"
-      :can-prev="Boolean(effectivePrevUrl)"
-      :can-next="Boolean(effectiveNextUrl)"
-      @close-original="$emit('close')"
-      @focus-search="focusSearch"
-      @set-view="setViewMode"
-      @toggle-sidebar="toggleSidebarUser"
-      @toggle-filter-bar="handleToggleFilterBar"
-      @toggle-inspector="toggleInspectorUser"
-      @prev-page="navigateTo(effectivePrevUrl)"
-      @next-page="navigateTo(effectiveNextUrl)"
-    />
-
     <EhBrowseHeader
       ref="headerRef"
       mode="list"
@@ -32,7 +14,8 @@
       :show-view-switch="data.items.length > 0"
       :show-sidebar="showSidebar"
       :show-filter-bar="isMobileBrowse ? showMobileFilterSheet : showFilterBar"
-      :show-inspector="showInspector"
+      :sort-key="sortKey"
+      :sort-dir="sortDir"
       :enabled-cat-count="enabledCategoryCount"
       :has-active-filter="hasAnyActiveFilter"
       :query="query"
@@ -41,7 +24,7 @@
       @set-view="setViewMode"
       @toggle-sidebar="toggleSidebarUser"
       @toggle-filter-bar="handleToggleFilterBar"
-      @toggle-inspector="toggleInspectorUser"
+      @select-sort="selectMobileSort"
       @submit-search="submitSearch"
       @open-mobile-prefs="showMobilePrefsSheet = true"
     />
@@ -278,9 +261,8 @@
                 <tr
                   v-for="item in sortedItems"
                   :key="item.gid"
-                  :aria-selected="selectedGid === item.gid"
                   class="desktop-row"
-                  @click="selectItem(item.gid)"
+                  @click="handleCardBodyClick(item)"
                 >
                   <td class="cell-title">
                     <div class="title-cell-inner">
@@ -311,7 +293,7 @@
                       </div>
                       <div v-else-if="item.tags.length > 0" class="table-tag-strip">
                         <a
-                          v-for="tag in item.tags.slice(0, 3)"
+                          v-for="tag in item.tags.slice(0, 5)"
                           :key="tag.full"
                           :href="tag.url"
                           class="mj-tag-chip"
@@ -369,7 +351,6 @@
             <article
               v-for="item in sortedItems"
               :key="item.gid"
-              :aria-selected="selectedGid === item.gid"
               class="gallery-row-card"
               @click="handleCardBodyClick(item)"
             >
@@ -451,16 +432,15 @@
           </div>
         </template>
 
-        <!-- View 2: High-Density Contact-Sheet Icon Grid (2-col mobile default, configurable) -->
+        <!-- View 2: High-Density Contact-Sheet Icon Grid (Rich Desktop Cards + 2-col Mobile Default) -->
         <section
           v-else-if="sortedItems.length > 0 && viewMode === 'grid'"
-          :class="['gallery-grid', isMobileBrowse ? `mob-grid-cols-${mobileGridCols}` : '']"
+          :class="['gallery-grid', isMobileBrowse ? `mob-grid-cols-${mobileGridCols}` : 'desk-rich-grid']"
           data-eh-layout="grid"
         >
           <article
             v-for="item in sortedItems"
             :key="item.gid"
-            :aria-selected="selectedGid === item.gid"
             class="gallery-card"
             @click="handleCardBodyClick(item)"
           >
@@ -476,7 +456,9 @@
                 />
                 <div v-else class="card-cover-placeholder">No Cover</div>
               </a>
+              <span v-if="!isMobileBrowse && item.rankText" class="card-rank-badge">{{ item.rankText }}</span>
               <button
+                v-if="isMobileBrowse"
                 type="button"
                 class="card-peek-btn"
                 :data-eh-peek="item.gid"
@@ -488,7 +470,8 @@
               </button>
             </div>
 
-            <div class="card-body">
+            <!-- Mobile compact card body (unchanged) -->
+            <div v-if="isMobileBrowse" class="card-body">
               <a :href="item.url" class="card-title" :title="item.title" @click.stop>{{ item.title }}</a>
 
               <div v-if="showMatchedWatchedTagsSection && getMatchedWatchedTags(item).length > 0" class="matched-watched-tags">
@@ -508,6 +491,79 @@
               <div class="card-dense-line">
                 <span class="cat-short">{{ item.rankText ? `${item.rankText} ` : '' }}{{ item.category }}</span>
                 <span class="mono-num">{{ item.pageCount > 0 ? `${item.pageCount}p` : '' }} <span class="mj-star">★</span>{{ item.rating.toFixed(1) }}</span>
+              </div>
+            </div>
+
+            <!-- Desktop rich at-a-glance card body -->
+            <div v-else class="card-body desk-card-body">
+              <div class="desk-card-meta-top">
+                <span :class="['eh-cat-badge', item.categoryClass]">{{ item.category }}</span>
+                <span v-if="item.language || item.isTranslated" class="desk-lang-pill">
+                  {{ item.language ? (item.isTranslated ? `${item.language}·TR` : item.language) : 'TR' }}
+                </span>
+                <span class="desk-pages-rating">
+                  <span v-if="item.pageCount > 0">{{ item.pageCount }}p</span>
+                  <span><span class="mj-star">★</span>{{ item.rating.toFixed(1) }}</span>
+                </span>
+              </div>
+
+              <a :href="item.url" class="card-title desk-card-title" :title="item.title" @click.stop>{{ item.title }}</a>
+
+              <div v-if="getDesktopCardTags(item).visible.length > 0" class="desk-card-tags">
+                <a
+                  v-for="entry in getDesktopCardTags(item).visible"
+                  :key="entry.tag.full"
+                  :href="entry.tag.url"
+                  :class="['mj-tag-chip', entry.tag.weightClass, { 'is-watched-chip': entry.watched }]"
+                  :title="entry.tag.full"
+                  @click.stop
+                >
+                  <span v-if="entry.watched" class="tag-accent-dot" aria-hidden="true"></span>
+                  <span class="tag-chip-text">{{ entry.tag.label }}</span>
+                </a>
+                <span
+                  v-if="getDesktopCardTags(item).extraCount > 0"
+                  class="desk-tag-more"
+                  :title="getDesktopCardTags(item).extraTitle"
+                >
+                  +{{ getDesktopCardTags(item).extraCount }}
+                </span>
+              </div>
+
+              <div class="desk-card-footer">
+                <div class="desk-footer-meta">
+                  <span v-if="item.posted" class="desk-date">{{ item.posted.slice(0, 10) }}</span>
+                  <a
+                    v-if="item.uploader && item.uploaderUrl"
+                    :href="item.uploaderUrl"
+                    class="desk-uploader"
+                    :title="item.uploader"
+                    @click.stop
+                  >
+                    {{ item.uploader }}
+                  </a>
+                  <span v-else-if="item.uploader" class="desk-uploader" :title="item.uploader">{{ item.uploader }}</span>
+                </div>
+
+                <div class="desk-footer-acts">
+                  <button
+                    v-if="item.torrentPopupUrl"
+                    type="button"
+                    class="row-mini-btn"
+                    :title="i18n.torrentsBtn"
+                    @click.stop="openModal(i18n.torrentsBtn, item.torrentPopupUrl)"
+                  >
+                    T
+                  </button>
+                  <button
+                    type="button"
+                    :class="['row-mini-btn', { favorited: isItemFavorited(item) }]"
+                    :title="getItemFavoriteTitle(item)"
+                    @click.stop="openFavAction(item)"
+                  >
+                    {{ isItemFavorited(item) ? '♥' : '♡' }}
+                  </button>
+                </div>
               </div>
             </div>
           </article>
@@ -535,85 +591,6 @@
           <div class="empty-text">{{ data.emptyMessage || i18n.noResults }}</div>
         </section>
       </main>
-
-      <!-- Desktop Right Inspector Pane -->
-      <aside v-if="!isMobileBrowse && showInspector && selectedItem && data.items.length > 0" class="mj-inspector" aria-label="Gallery inspector">
-        <div class="insp-header">
-          <span class="insp-heading">{{ i18n.toggleInspector }}</span>
-        </div>
-
-        <a :href="selectedItem.url" class="insp-cover-box">
-          <img v-if="selectedItem.coverUrl" :src="selectedItem.coverUrl" :alt="selectedItem.title" class="insp-cover-img" />
-        </a>
-
-        <a :href="selectedItem.url" class="insp-title">{{ selectedItem.title }}</a>
-
-        <div class="insp-actions">
-          <a :href="selectedItem.url" class="mj-btn mj-btn--default">Open</a>
-          <button
-            type="button"
-            class="mj-btn"
-            @click="openModal(i18n.favoritesBtn, selectedItem.favPopupUrl)"
-          >
-            {{ selectedItem.isFavorited ? '♥' : '♡' }}
-          </button>
-          <button
-            v-if="selectedItem.torrentPopupUrl"
-            type="button"
-            class="mj-btn"
-            @click="openModal(i18n.torrentsBtn, selectedItem.torrentPopupUrl)"
-          >
-            T
-          </button>
-        </div>
-
-        <dl class="insp-kv">
-          <div class="kv-row">
-            <dt>{{ i18n.colCategory }}:</dt>
-            <dd>{{ selectedItem.category }}</dd>
-          </div>
-          <div class="kv-row">
-            <dt>{{ i18n.colPages }}:</dt>
-            <dd>{{ selectedItem.pageCount > 0 ? selectedItem.pageCount : '—' }}</dd>
-          </div>
-          <div class="kv-row">
-            <dt>{{ i18n.colRating }}:</dt>
-            <dd>{{ selectedItem.rating.toFixed(1) }} / 5</dd>
-          </div>
-          <div v-if="selectedItem.language" class="kv-row">
-            <dt>{{ i18n.colLang }}:</dt>
-            <dd>{{ selectedItem.language }}</dd>
-          </div>
-          <div v-if="selectedItem.posted" class="kv-row">
-            <dt>{{ i18n.colPublished }}:</dt>
-            <dd>{{ selectedItem.posted }}</dd>
-          </div>
-          <div v-if="selectedItem.uploader" class="kv-row">
-            <dt>{{ i18n.colUploader }}:</dt>
-            <dd>
-              <a v-if="selectedItem.uploaderUrl" :href="selectedItem.uploaderUrl" class="insp-link">
-                {{ selectedItem.uploader }}
-              </a>
-              <span v-else>{{ selectedItem.uploader }}</span>
-            </dd>
-          </div>
-        </dl>
-
-        <fieldset v-if="selectedItem.tags.length > 0" class="mj-box insp-tags-box">
-          <legend>{{ i18n.tagsTitle }} ({{ selectedItem.tags.length }})</legend>
-          <div class="insp-tags">
-            <a
-              v-for="tag in selectedItem.tags"
-              :key="tag.full"
-              :href="tag.url"
-              :class="['mj-tag-chip', tag.weightClass]"
-              :title="tag.full"
-            >
-              {{ tag.full }}
-            </a>
-          </div>
-        </fieldset>
-      </aside>
     </div>
 
     <EhPaginationBar
@@ -1265,7 +1242,6 @@ import {
 import { isPhoneViewport } from '../../utils/mobileViewport'
 import { readCachedWatchedTags, syncWatchedTagsFromMyTagsIfNeeded } from '../../utils/watchedTagsCache'
 import PlatformService from '../../../src/platform/base/service/PlatformService.js'
-import EhMojaveMenuBar from './EhMojaveMenuBar.vue'
 import EhBrowseHeader from './EhBrowseHeader.vue'
 import EhPaginationBar from './EhPaginationBar.vue'
 import EhActionModal from './EhActionModal.vue'
@@ -1295,15 +1271,10 @@ function normalizeGridCols(raw: unknown): 1 | 2 | 3 | 4 {
   return 2
 }
 
-const isDesktopViewport = !isPhoneViewport()
 const isMobileBrowse = ref(isPhoneViewport())
 const savedMode = PlatformService.storageGet(VIEW_MODE_STORAGE_KEY, null)
 const viewMode = ref<'grid' | 'list'>(
-  savedMode === 'list' || savedMode === 'grid'
-    ? savedMode
-    : isDesktopViewport
-      ? 'list'
-      : 'grid'
+  savedMode === 'list' || savedMode === 'grid' ? savedMode : 'grid'
 )
 const gridColumnOptions = [1, 2, 3, 4] as const
 const mobileGridCols = ref<1 | 2 | 3 | 4>(
@@ -1311,11 +1282,9 @@ const mobileGridCols = ref<1 | 2 | 3 | 4>(
 )
 
 const userToggledSidebar = ref(false)
-const userToggledInspector = ref(false)
 
 const showSidebar = ref(typeof window !== 'undefined' ? window.innerWidth >= 860 : false)
 const showFilterBar = ref(props.data.search.hasSearchBox && (typeof window !== 'undefined' ? window.innerWidth >= 900 : false))
-const showInspector = ref(typeof window !== 'undefined' ? window.innerWidth >= 1024 : false)
 const showAdvanced = ref(props.data.search.advSearch)
 
 const showMobileFilterSheet = ref(false)
@@ -1329,11 +1298,6 @@ const quickOffsets = ['1d', '3d', '1w', '2w', '1m', '6m', '1y', '2y']
 function toggleSidebarUser() {
   userToggledSidebar.value = true
   showSidebar.value = !showSidebar.value
-}
-
-function toggleInspectorUser() {
-  userToggledInspector.value = true
-  showInspector.value = !showInspector.value
 }
 
 function handleToggleFilterBar() {
@@ -1466,18 +1430,49 @@ function getMatchedWatchedTags(item: EhGalleryCardItem): EhGalleryTag[] {
   return matched
 }
 
+function getDesktopCardTags(item: EhGalleryCardItem): {
+  visible: Array<{ tag: EhGalleryTag; watched: boolean }>
+  extraCount: number
+  extraTitle: string
+} {
+  const watchedList = getMatchedWatchedTags(item)
+  const watchedKeys = new Set(watchedList.map((t) => t.full.toLowerCase()))
+  const merged: Array<{ tag: EhGalleryTag; watched: boolean }> = []
+  const seen = new Set<string>()
+
+  for (const tag of watchedList) {
+    const k = tag.full.toLowerCase()
+    if (!seen.has(k)) {
+      seen.add(k)
+      merged.push({ tag, watched: true })
+    }
+  }
+  for (const tag of item.tags) {
+    const k = tag.full.toLowerCase()
+    if (seen.has(k)) continue
+    if (tag.namespace === 'language' && !watchedKeys.has(k)) continue
+    seen.add(k)
+    merged.push({ tag, watched: watchedKeys.has(k) })
+  }
+
+  const MAX_TAGS = 8
+  const visible = merged.slice(0, MAX_TAGS)
+  const rest = merged.slice(MAX_TAGS)
+  return {
+    visible,
+    extraCount: rest.length,
+    extraTitle: rest.map((entry) => entry.tag.full).join(', ')
+  }
+}
+
 function syncResponsivePanes() {
   isMobileBrowse.value = isPhoneViewport()
   if (!userToggledSidebar.value) {
     showSidebar.value = window.innerWidth >= 860
   }
-  if (!userToggledInspector.value) {
-    showInspector.value = window.innerWidth >= 1024
-  }
 }
 
 const headerRef = ref<InstanceType<typeof EhBrowseHeader> | null>(null)
-const selectedGid = ref<string>(props.data.items[0]?.gid || '')
 
 type SortKey = 'none' | 'title' | 'category' | 'pages' | 'rating' | 'posted'
 const sortKey = ref<SortKey>('none')
@@ -1654,22 +1649,10 @@ const sortedItems = computed<EhGalleryCardItem[]>(() => {
   return copy
 })
 
-const selectedItem = computed<EhGalleryCardItem | null>(() => {
-  return sortedItems.value.find((i) => i.gid === selectedGid.value) || sortedItems.value[0] || null
-})
-
-function selectItem(gid: string) {
-  selectedGid.value = gid
-}
-
 function handleCardBodyClick(item: EhGalleryCardItem) {
-  if (isMobileBrowse.value || !showInspector.value) {
-    if (!props.data.isTestMode && item.url) {
-      window.location.href = item.url
-    }
-    return
+  if (!props.data.isTestMode && item.url) {
+    window.location.href = item.url
   }
-  selectItem(item.gid)
 }
 
 function toggleSort(key: Exclude<SortKey, 'none'>) {
@@ -1894,16 +1877,10 @@ function handleKeyboardShortcuts(e: KeyboardEvent) {
   } else if (e.altKey && e.key.toLowerCase() === 'f') {
     e.preventDefault()
     handleToggleFilterBar()
-  } else if (e.altKey && e.key.toLowerCase() === 'i') {
-    e.preventDefault()
-    toggleInspectorUser()
   } else if (e.key === '[') {
     navigateTo(effectivePrevUrl.value)
   } else if (e.key === ']') {
     navigateTo(effectiveNextUrl.value)
-  } else if (e.key.toLowerCase() === 'w') {
-    e.preventDefault()
-    emit('close')
   }
 }
 
@@ -2293,9 +2270,9 @@ onBeforeUnmount(() => {
   }
 
   tbody tr.desktop-row {
-    height: 34px;
+    height: 36px;
     background: var(--mj-row-bg);
-    cursor: default;
+    cursor: pointer;
 
     &:nth-child(even) {
       background: var(--mj-row-alt-bg);
@@ -2303,21 +2280,6 @@ onBeforeUnmount(() => {
 
     &:hover {
       background: var(--mj-fill);
-    }
-
-    &[aria-selected="true"] {
-      background: var(--mj-selection-bg);
-      color: var(--mj-accent-fg);
-
-      .mj-tag-chip,
-      .table-rank,
-      .uploader-anchor,
-      .cell-num,
-      .cell-lang,
-      .cell-date {
-        color: var(--mj-accent-fg);
-        border-color: rgba(255, 255, 255, 0.25);
-      }
     }
 
     td {
@@ -2362,8 +2324,8 @@ onBeforeUnmount(() => {
   min-width: 0;
 
   > .table-thumb {
-    width: 20px;
-    height: 28px;
+    width: 24px;
+    height: 34px;
     object-fit: cover;
     border-radius: 2px;
     border: 0.5px solid var(--mj-separator);
@@ -2394,10 +2356,10 @@ onBeforeUnmount(() => {
     flex-direction: row;
     gap: 3px;
     flex: 0 1 auto;
-    max-width: 190px;
+    max-width: 340px;
     overflow: hidden;
 
-    @media (max-width: 1180px) {
+    @media (max-width: 1120px) {
       display: none;
     }
   }
@@ -2551,7 +2513,7 @@ onBeforeUnmount(() => {
   }
 }
 
-/* View 2: High-Density Contact-Sheet Grid */
+/* View 2: Rich Desktop Cards + High-Density Mobile Contact-Sheet Grid */
 .gallery-grid {
   width: 100%;
   padding: 6px;
@@ -2561,8 +2523,9 @@ onBeforeUnmount(() => {
   gap: 6px;
 
   @media (min-width: 768px) {
-    padding: 10px;
-    gap: 8px;
+    padding: 12px;
+    gap: 10px;
+    align-items: stretch;
   }
 
   > .gallery-card {
@@ -2576,20 +2539,21 @@ onBeforeUnmount(() => {
     flex-direction: column;
 
     @media (min-width: 768px) {
-      width: calc((100% - 24px) / 4);
+      width: calc((100% - 20px) / 3);
+      border-radius: 5px;
+      transition: border-color 120ms ease;
+
+      &:hover {
+        border-color: var(--mj-accent);
+      }
     }
 
-    @media (min-width: 900px) {
-      width: calc((100% - 32px) / 5);
+    @media (min-width: 1040px) {
+      width: calc((100% - 30px) / 4);
     }
 
-    @media (min-width: 1220px) {
-      width: calc((100% - 40px) / 6);
-    }
-
-    &[aria-selected="true"] {
-      border-color: var(--mj-accent);
-      box-shadow: 0 0 0 1px var(--mj-accent);
+    @media (min-width: 1400px) {
+      width: calc((100% - 40px) / 5);
     }
 
     > .card-cover-frame {
@@ -2600,6 +2564,7 @@ onBeforeUnmount(() => {
       overflow: hidden;
       display: flex;
       flex-direction: column;
+      flex-shrink: 0;
 
       > .card-cover-link {
         width: 100%;
@@ -2624,6 +2589,18 @@ onBeforeUnmount(() => {
           font-size: 11px;
           color: var(--mj-label-3);
         }
+      }
+
+      > .card-rank-badge {
+        position: absolute;
+        top: 6px;
+        left: 6px;
+        padding: 2px 6px;
+        border-radius: 4px;
+        background: rgba(20, 20, 22, 0.78);
+        border: 0.5px solid rgba(255, 255, 255, 0.22);
+        color: #ffffff;
+        font: 700 10.5px/1.2 var(--mj-font-mono);
       }
 
       > .card-peek-btn {
@@ -2653,6 +2630,134 @@ onBeforeUnmount(() => {
       display: flex;
       flex-direction: column;
       gap: 3px;
+
+      &.desk-card-body {
+        flex: 1 1 auto;
+        padding: 8px 9px;
+        gap: 6px;
+
+        > .desk-card-meta-top {
+          display: flex;
+          flex-direction: row;
+          align-items: center;
+          gap: 5px;
+          min-width: 0;
+
+          > .desk-lang-pill {
+            padding: 1px 5px;
+            border-radius: 3px;
+            border: 0.5px solid var(--mj-separator);
+            background: var(--mj-fill);
+            color: var(--mj-label-2);
+            font: 600 10px/1.3 var(--mj-font);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+          }
+
+          > .desk-pages-rating {
+            margin-left: auto;
+            flex-shrink: 0;
+            display: inline-flex;
+            flex-direction: row;
+            align-items: center;
+            gap: 6px;
+            font: 600 11px/1.2 var(--mj-font-mono);
+            color: var(--mj-label-2);
+          }
+        }
+
+        > .desk-card-title {
+          font: 600 12.5px/1.32 var(--mj-font);
+          color: var(--mj-label);
+          display: -webkit-box;
+          -webkit-line-clamp: 2;
+          -webkit-box-orient: vertical;
+          overflow: hidden;
+        }
+
+        > .desk-card-tags {
+          display: flex;
+          flex-direction: row;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 3.5px;
+
+          > .mj-tag-chip {
+            max-width: 100%;
+
+            > .tag-chip-text {
+              overflow: hidden;
+              text-overflow: ellipsis;
+              white-space: nowrap;
+            }
+
+            &.is-watched-chip {
+              color: var(--mj-tag-prominent);
+              border-color: var(--mj-control-border);
+              opacity: 1;
+              font-weight: 500;
+            }
+          }
+
+          > .desk-tag-more {
+            padding: 0 5px;
+            border-radius: 3px;
+            background: var(--mj-fill);
+            color: var(--mj-label-2);
+            font: 600 10px/1.45 var(--mj-font-mono);
+            cursor: default;
+          }
+        }
+
+        > .desk-card-footer {
+          margin-top: auto;
+          padding-top: 6px;
+          border-top: 0.5px solid var(--mj-separator);
+          display: flex;
+          flex-direction: row;
+          align-items: center;
+          justify-content: space-between;
+          gap: 6px;
+
+          > .desk-footer-meta {
+            flex: 1 1 auto;
+            min-width: 0;
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            gap: 6px;
+            font-size: 10.5px;
+            color: var(--mj-label-2);
+
+            > .desk-date {
+              flex-shrink: 0;
+              font-family: var(--mj-font-mono);
+            }
+
+            > .desk-uploader {
+              min-width: 0;
+              overflow: hidden;
+              text-overflow: ellipsis;
+              white-space: nowrap;
+              color: var(--mj-label-2);
+
+              &:hover {
+                color: var(--mj-label);
+                text-decoration: underline;
+              }
+            }
+          }
+
+          > .desk-footer-acts {
+            flex-shrink: 0;
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            gap: 4px;
+          }
+        }
+      }
 
       > .card-title {
         font: 500 11px/1.25 var(--mj-font);
@@ -2807,119 +2912,6 @@ onBeforeUnmount(() => {
   &:hover {
     background: var(--mj-fill-strong);
     color: var(--mj-label);
-  }
-}
-
-/* Desktop Right Inspector Pane */
-.mj-inspector {
-  display: none;
-  width: 224px;
-  flex-shrink: 0;
-  border-left: 1px solid var(--mj-separator);
-  background: var(--mj-window-bg);
-  padding: 10px;
-  overflow-y: auto;
-  flex-direction: column;
-  gap: 8px;
-
-  @media (min-width: 980px) {
-    display: flex;
-    flex-direction: column;
-  }
-
-  > .insp-header {
-    padding-bottom: 4px;
-    border-bottom: 0.5px solid var(--mj-separator);
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-
-    > .insp-heading {
-      font: 700 11px/1.2 var(--mj-font);
-      color: var(--mj-label-2);
-      text-transform: uppercase;
-    }
-  }
-
-  > .insp-cover-box {
-    width: 140px;
-    margin: 0 auto;
-    aspect-ratio: 5 / 7;
-    border-radius: 3px;
-    overflow: hidden;
-    border: 0.5px solid var(--mj-separator);
-    background: var(--mj-under-page-bg);
-    display: flex;
-    flex-direction: column;
-
-    > .insp-cover-img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
-    }
-  }
-
-  > .insp-title {
-    font: 600 12.5px/1.3 var(--mj-font);
-    color: var(--mj-label);
-    overflow-wrap: anywhere;
-
-    &:hover {
-      text-decoration: underline;
-    }
-  }
-
-  > .insp-actions {
-    display: flex;
-    flex-direction: row;
-    gap: 6px;
-
-    > .mj-btn--default {
-      flex: 1;
-    }
-  }
-
-  > .insp-kv {
-    margin: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    font-size: 11px;
-
-    > .kv-row {
-      display: flex;
-      flex-direction: row;
-      gap: 6px;
-
-      > dt {
-        width: 68px;
-        flex-shrink: 0;
-        text-align: right;
-        color: var(--mj-label-2);
-      }
-
-      > dd {
-        margin: 0;
-        flex: 1;
-        min-width: 0;
-        color: var(--mj-label);
-        overflow-wrap: anywhere;
-
-        > .insp-link:hover {
-          text-decoration: underline;
-        }
-      }
-    }
-  }
-
-  > .insp-tags-box {
-    > .insp-tags {
-      display: flex;
-      flex-direction: row;
-      flex-wrap: wrap;
-      gap: 3px;
-    }
   }
 }
 

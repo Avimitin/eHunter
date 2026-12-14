@@ -1,18 +1,6 @@
 <template>
   <header v-if="!isMobileHeader" class="eh-mj-toolbar mj-mat mj-mat--titlebar">
     <div class="tb-leading">
-        <div class="mj-traffic" aria-label="Window controls">
-          <button
-            type="button"
-            class="traffic-dot close"
-            :title="i18n.originalUi"
-            :aria-label="i18n.originalUi"
-            @click="$emit('close')"
-          ></button>
-          <span class="traffic-dot min" aria-hidden="true"></span>
-          <span class="traffic-dot zoom" aria-hidden="true"></span>
-        </div>
-
         <button
           v-if="showBack"
           type="button"
@@ -72,6 +60,22 @@
       </div>
 
       <div class="tb-trailing">
+        <select
+          v-if="mode === 'list' && showViewSwitch"
+          :value="sortKey"
+          class="mj-popup tb-sort-select"
+          data-eh-desktop-sort="1"
+          :aria-label="i18n.sortBy"
+          :title="i18n.sortBy"
+          @change="$emit('select-sort', ($event.target as HTMLSelectElement).value as any)"
+        >
+          <option value="none">{{ i18n.sortDefault }}</option>
+          <option value="rating">{{ i18n.colRating }}</option>
+          <option value="pages">{{ i18n.colPages }}</option>
+          <option value="posted">{{ i18n.colPublished }}</option>
+          <option value="title">{{ i18n.colTitle }}</option>
+        </select>
+
         <button
           v-if="mode === 'list'"
           type="button"
@@ -82,15 +86,6 @@
         >
           <span>{{ i18n.categories }}</span>
           <span class="cat-badge">{{ enabledCatCount }}/10</span>
-        </button>
-
-        <button
-          type="button"
-          class="mj-tb-btn inspector-btn"
-          :aria-pressed="showInspector"
-          @click="$emit('toggle-inspector')"
-        >
-          {{ i18n.toggleInspector }}
         </button>
 
         <form
@@ -122,6 +117,88 @@
           </button>
         </form>
 
+        <div ref="prefsWrapRef" class="tb-prefs-wrap">
+          <button
+            type="button"
+            class="mj-tb-btn"
+            data-eh-desktop-prefs="1"
+            :aria-expanded="showPrefsPopover"
+            :aria-pressed="showPrefsPopover"
+            :title="i18n.prefsAndMenu"
+            @click="showPrefsPopover = !showPrefsPopover"
+          >
+            <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+              <path fill="currentColor" d="M8 4.754a3.246 3.246 0 100 6.492 3.246 3.246 0 000-6.492zM5.754 8a2.246 2.246 0 114.492 0 2.246 2.246 0 01-4.492 0z" />
+              <path fill="currentColor" d="M9.796 1.343c-.527-1.79-3.065-1.79-3.592 0l-.094.319a.873.873 0 01-1.255.52l-.292-.16c-1.64-.892-3.433.902-2.54 2.541l.159.292a.873.873 0 01-.52 1.255l-.319.094c-1.79.527-1.79 3.065 0 3.592l.319.094a.873.873 0 01.52 1.255l-.16.292c-.892 1.64.901 3.434 2.541 2.54l.292-.159a.873.873 0 011.255.52l.094.319c.527 1.79 3.065 1.79 3.592 0l.094-.319a.873.873 0 011.255-.52l.292.16c1.64.893 3.434-.902 2.54-2.541l-.159-.292a.873.873 0 01.52-1.255l.319-.094c1.79-.527 1.79-3.065 0-3.592l-.319-.094a.873.873 0 01-.52-1.255l.16-.292c.893-1.64-.902-3.433-2.541-2.54l-.292.159a.873.873 0 01-1.255-.52l-.094-.319zm-2.633.283c.246-.835 1.428-.835 1.674 0l.094.319a1.873 1.873 0 002.693 1.115l.291-.16c.764-.415 1.6.42 1.184 1.185l-.159.292a1.873 1.873 0 001.116 2.692l.318.094c.835.246.835 1.428 0 1.674l-.319.094a1.873 1.873 0 00-1.115 2.693l.16.291c.415.764-.42 1.6-1.185 1.184l-.291-.159a1.873 1.873 0 00-2.693 1.116l-.094.318c-.246.835-1.428.835-1.674 0l-.094-.319a1.873 1.873 0 00-2.692-1.115l-.292.16c-.764.415-1.6-.42-1.184-1.185l.159-.291A1.873 1.873 0 001.945 8.93l-.319-.094c-.835-.246-.835-1.428 0-1.674l.319-.094A1.873 1.873 0 003.06 4.377l-.16-.292c-.415-.764.42-1.6 1.185-1.184l.292.159a1.873 1.873 0 002.692-1.115l.094-.319z" />
+            </svg>
+            <span>{{ i18n.appearance }}</span>
+          </button>
+
+          <div
+            v-if="showPrefsPopover"
+            class="tb-prefs-popover mj-mat mj-mat--popover"
+            role="dialog"
+            :aria-label="i18n.prefsAndMenu"
+          >
+            <div class="pop-sec">
+              <span class="pop-label">{{ i18n.appearance }}</span>
+              <div role="radiogroup" class="mj-seg pop-seg">
+                <button
+                  type="button"
+                  role="radio"
+                  data-eh-theme-opt="auto"
+                  :aria-checked="mojaveState.appearance === 'auto'"
+                  @click="setMojaveAppearance('auto')"
+                >
+                  {{ i18n.appearanceAuto }}
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  data-eh-theme-opt="light"
+                  :aria-checked="mojaveState.appearance === 'light'"
+                  @click="setMojaveAppearance('light')"
+                >
+                  {{ i18n.appearanceLight }}
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  data-eh-theme-opt="dark"
+                  :aria-checked="mojaveState.appearance === 'dark'"
+                  @click="setMojaveAppearance('dark')"
+                >
+                  {{ i18n.appearanceDark }}
+                </button>
+              </div>
+            </div>
+
+            <div class="pop-sec">
+              <span class="pop-label">{{ i18n.accentColor }}</span>
+              <div class="pop-swatches">
+                <button
+                  v-for="acc in MOJAVE_ACCENTS"
+                  :key="acc"
+                  type="button"
+                  :aria-label="acc"
+                  :aria-pressed="mojaveState.accent === acc"
+                  :class="['accent-swatch', `acc-${acc}`, { active: mojaveState.accent === acc }]"
+                  @click="setMojaveAccent(acc)"
+                ></button>
+              </div>
+            </div>
+
+            <div class="pop-sec">
+              <span class="pop-label">Language</span>
+              <div role="radiogroup" class="mj-seg pop-seg">
+                <button type="button" role="radio" :aria-checked="lang === 'en'" @click="setLang('en')">English</button>
+                <button type="button" role="radio" :aria-checked="lang === 'cn'" @click="setLang('cn')">中文</button>
+                <button type="button" role="radio" :aria-checked="lang === 'jp'" @click="setLang('jp')">日本語</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <button
           type="button"
           class="mj-tb-btn"
@@ -136,7 +213,8 @@
 
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
-import { i18n } from '../../store/i18n'
+import { i18n, lang, setLang } from '../../store/i18n'
+import { MOJAVE_ACCENTS, mojaveState, setMojaveAccent, setMojaveAppearance } from '../../store/mojaveTheme'
 import { isPhoneViewport } from '../../utils/mobileViewport'
 
 const props = withDefaults(
@@ -149,7 +227,8 @@ const props = withDefaults(
     showViewSwitch?: boolean
     showSidebar?: boolean
     showFilterBar?: boolean
-    showInspector?: boolean
+    sortKey?: string
+    sortDir?: 'asc' | 'desc'
     enabledCatCount?: number
     hasActiveFilter?: boolean
     query?: string
@@ -157,11 +236,12 @@ const props = withDefaults(
   {
     showBack: false,
     fallbackBackUrl: '/',
-    viewMode: 'list',
+    viewMode: 'grid',
     showViewSwitch: true,
     showSidebar: true,
     showFilterBar: true,
-    showInspector: true,
+    sortKey: 'none',
+    sortDir: 'desc',
     enabledCatCount: 10,
     hasActiveFilter: false,
     query: ''
@@ -173,17 +253,33 @@ defineEmits<{
   (e: 'set-view', mode: 'list' | 'grid'): void
   (e: 'toggle-sidebar'): void
   (e: 'toggle-filter-bar'): void
-  (e: 'toggle-inspector'): void
+  (e: 'select-sort', key: 'none' | 'rating' | 'pages' | 'posted' | 'title'): void
   (e: 'submit-search'): void
   (e: 'update:query', val: string): void
   (e: 'open-mobile-prefs'): void
 }>()
 
 const searchInputRef = ref<HTMLInputElement | null>(null)
+const prefsWrapRef = ref<HTMLElement | null>(null)
+const showPrefsPopover = ref(false)
 const isMobileHeader = ref(isPhoneViewport())
 
 function syncMobileHeader() {
   isMobileHeader.value = isPhoneViewport()
+}
+
+function handleDocumentPointer(e: MouseEvent) {
+  if (!showPrefsPopover.value) return
+  const target = e.target as Node | null
+  if (target && prefsWrapRef.value && !prefsWrapRef.value.contains(target)) {
+    showPrefsPopover.value = false
+  }
+}
+
+function handleEscapeKey(e: KeyboardEvent) {
+  if (e.key === 'Escape' && showPrefsPopover.value) {
+    showPrefsPopover.value = false
+  }
 }
 
 function focusSearchField() {
@@ -204,11 +300,15 @@ onMounted(() => {
   window.requestAnimationFrame(syncMobileHeader)
   window.addEventListener('resize', syncMobileHeader)
   window.visualViewport?.addEventListener('resize', syncMobileHeader)
+  document.addEventListener('mousedown', handleDocumentPointer)
+  window.addEventListener('keydown', handleEscapeKey)
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', syncMobileHeader)
   window.visualViewport?.removeEventListener('resize', syncMobileHeader)
+  document.removeEventListener('mousedown', handleDocumentPointer)
+  window.removeEventListener('keydown', handleEscapeKey)
 })
 
 defineExpose({
@@ -244,34 +344,6 @@ defineExpose({
     min-width: 0;
     flex: 1 1 auto;
 
-    > .mj-traffic {
-      display: flex;
-      flex-direction: row;
-      align-items: center;
-      gap: 7px;
-      flex-shrink: 0;
-
-      > .traffic-dot {
-        width: 12px;
-        height: 12px;
-        padding: 0;
-        border: 0;
-        border-radius: 50%;
-        box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.25);
-
-        &.close {
-          background: var(--mj-traffic-close);
-          cursor: pointer;
-        }
-        &.min {
-          background: var(--mj-traffic-min);
-        }
-        &.zoom {
-          background: var(--mj-traffic-zoom);
-        }
-      }
-    }
-
     > .tb-title {
       font: 600 12.5px/1.2 var(--mj-font);
       color: var(--mj-label);
@@ -290,9 +362,83 @@ defineExpose({
     gap: 6px;
     flex: 0 1 auto;
 
-    > .inspector-btn {
-      @media (max-width: 979px) {
-        display: none;
+    > .tb-sort-select {
+      height: 22px;
+      padding: 0 6px;
+      font-size: 11.5px;
+    }
+
+    > .tb-prefs-wrap {
+      position: relative;
+      display: inline-flex;
+      flex-direction: row;
+      align-items: center;
+
+      > .tb-prefs-popover {
+        position: absolute;
+        top: calc(100% + 6px);
+        right: 0;
+        z-index: 90;
+        width: 244px;
+        padding: 10px;
+        border-radius: var(--mj-radius-popover);
+        border: 0.5px solid var(--mj-control-border);
+        box-shadow: var(--mj-modal-shadow);
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+
+        > .pop-sec {
+          display: flex;
+          flex-direction: column;
+          gap: 5px;
+
+          > .pop-label {
+            font: 700 10.5px/1.2 var(--mj-font);
+            color: var(--mj-label-2);
+            text-transform: uppercase;
+            letter-spacing: 0.02em;
+          }
+
+          > .pop-seg {
+            width: 100%;
+
+            > button {
+              flex: 1;
+            }
+          }
+
+          > .pop-swatches {
+            display: flex;
+            flex-direction: row;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            gap: 6px;
+
+            > .accent-swatch {
+              width: 20px;
+              height: 20px;
+              border-radius: 50%;
+              border: 2px solid transparent;
+              padding: 0;
+              cursor: pointer;
+
+              &.acc-graphite { background: #8c8c8c; }
+              &.acc-blue { background: #007aff; }
+              &.acc-purple { background: #af52de; }
+              &.acc-pink { background: #ff2d55; }
+              &.acc-red { background: #ff3b30; }
+              &.acc-orange { background: #ff9500; }
+              &.acc-yellow { background: #ffcc00; }
+              &.acc-green { background: #28cd41; }
+
+              &.active {
+                border-color: var(--mj-label);
+                box-shadow: 0 0 0 1px var(--mj-window-bg) inset;
+              }
+            }
+          }
+        }
       }
     }
 
@@ -345,9 +491,5 @@ defineExpose({
   font-size: 10.5px;
   color: var(--mj-label-2);
   font-family: var(--mj-font-mono);
-}
-
-.mj-root.is-inactive .eh-mj-toolbar .mj-traffic .traffic-dot {
-  background: var(--mj-traffic-inactive);
 }
 </style>
