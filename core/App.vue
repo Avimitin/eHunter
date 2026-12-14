@@ -103,9 +103,16 @@ onMounted(() => {
 .ehunter-app {
     font-family: PingFang SC, Microsoft YaHei, 微软雅黑, Arial, Hiragino Sans GB, Heiti SC, Droid Sans,
         WenQuanYi Micro Hei, sans-serif !important;
+    font-size: 16px;
+    line-height: 1.4;
+    color: #f3f4f6;
     display: flex;
+    flex-direction: row;
+    width: 100%;
     height: 100%;
-    text-align: initial; // overlay original style
+    overflow: hidden;
+    -webkit-tap-highlight-color: transparent;
+    text-align: left; // overlay original style
 
     section,
     header,
@@ -183,6 +190,12 @@ onMounted(() => {
                     transform: initial;
                 }
             }
+        }
+    }
+
+    @media (hover: none), (pointer: coarse) {
+        .tips:hover:after {
+            display: none !important;
         }
     }
 

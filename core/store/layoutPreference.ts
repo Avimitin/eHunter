@@ -14,7 +14,10 @@ import {
 function readRawPreference(): any {
     const gmGetValue = (<any>globalThis).GM_getValue
     if (typeof gmGetValue === 'function') {
-        return gmGetValue(readerLayoutPreferenceKey, null)
+        const value = gmGetValue(readerLayoutPreferenceKey, null)
+        if (value !== null && value !== undefined) {
+            return value
+        }
     }
     try {
         return PlatformService.storageGet(readerLayoutPreferenceKey, null)

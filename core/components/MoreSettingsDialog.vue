@@ -119,7 +119,7 @@
                                         <header class="ehunter-lane-header">{{ i18n.enabled }}</header>
                                         <p class="ehunter-lane-desc">{{ i18n.quickEnabledHint }}</p>
                                         <div
-                                            v-for="item in enabledQuickSettingList"
+                                            v-for="(item, index) in enabledQuickSettingList"
                                             :key="`enabled-${item.id}`"
                                             class="ehunter-quick-item"
                                             draggable="true"
@@ -133,6 +133,25 @@
                                             <span class="ehunter-drag-handle" aria-hidden="true"></span>
                                             <span class="ehunter-label">{{ quickItemLabel(item.id, item.i18nKey) }}</span>
                                             <span v-if="modeScopeText(item.modeScope)" class="ehunter-mode-tag">{{ modeScopeText(item.modeScope) }}</span>
+                                            <div class="ehunter-quick-actions" @click.stop>
+                                                <button
+                                                    type="button"
+                                                    class="ehunter-quick-btn"
+                                                    :disabled="index === 0"
+                                                    :aria-label="i18n.moveUp"
+                                                    @click="moveQuickItemByStep(item.id, -1)">↑</button>
+                                                <button
+                                                    type="button"
+                                                    class="ehunter-quick-btn"
+                                                    :disabled="index === enabledQuickSettingList.length - 1"
+                                                    :aria-label="i18n.moveDown"
+                                                    @click="moveQuickItemByStep(item.id, 1)">↓</button>
+                                                <button
+                                                    type="button"
+                                                    class="ehunter-quick-btn ehunter-quick-btn-remove"
+                                                    :aria-label="i18n.hideItem"
+                                                    @click="storeAction.toggleQuickSettingSelection(item.id)">−</button>
+                                            </div>
                                         </div>
                                     </div>
                                     <div class="ehunter-lane-divider"></div>
@@ -157,6 +176,13 @@
                                             <span class="ehunter-drag-handle" aria-hidden="true"></span>
                                             <span class="ehunter-label">{{ quickItemLabel(item.id, item.i18nKey) }}</span>
                                             <span v-if="modeScopeText(item.modeScope)" class="ehunter-mode-tag">{{ modeScopeText(item.modeScope) }}</span>
+                                            <div class="ehunter-quick-actions" @click.stop>
+                                                <button
+                                                    type="button"
+                                                    class="ehunter-quick-btn ehunter-quick-btn-add"
+                                                    :aria-label="i18n.enableItem"
+                                                    @click="storeAction.toggleQuickSettingSelection(item.id)">+</button>
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
@@ -438,6 +464,24 @@ function moveQuickToTarget(sourceId: string, targetId: string) {
     }
     const insertBeforeTargetIndex = sourceIndex < targetIndex ? targetIndex - 1 : targetIndex
     storeAction.moveQuickSettingItem(sourceId, insertBeforeTargetIndex)
+}
+
+function moveQuickItemByStep(id: string, delta: -1 | 1) {
+    const enabledList = enabledQuickSettingList.value
+    const curEnabledIdx = enabledList.findIndex(item => item.id === id)
+    if (curEnabledIdx < 0) {
+        return
+    }
+    const nextEnabledIdx = curEnabledIdx + delta
+    if (nextEnabledIdx < 0 || nextEnabledIdx >= enabledList.length) {
+        return
+    }
+    const swapTargetId = enabledList[nextEnabledIdx].id
+    const movableIds = quickSettingManageList.value.map(item => item.id)
+    const targetMovableIdx = movableIds.indexOf(swapTargetId)
+    if (targetMovableIdx >= 0) {
+        storeAction.moveQuickSettingItem(id, targetMovableIdx)
+    }
 }
 
 function ensureQuickSelection(id: string, selected: boolean) {
@@ -861,7 +905,7 @@ onUnmounted(() => {
 
                             > .ehunter-quick-item {
                                 display: grid;
-                                grid-template-columns: 16px minmax(0, 1fr) auto;
+                                grid-template-columns: 16px minmax(0, 1fr) auto auto;
                                 align-items: center;
                                 gap: 6px;
                                 width: 100%;
@@ -908,6 +952,48 @@ onUnmounted(() => {
                                     font-size: 11px;
                                     color: #6a7d9c;
                                     pointer-events: none;
+                                }
+
+                                > .ehunter-quick-actions {
+                                    display: flex;
+                                    flex-direction: row;
+                                    align-items: center;
+                                    gap: 4px;
+
+                                    > .ehunter-quick-btn {
+                                        width: 26px;
+                                        height: 26px;
+                                        border-radius: 6px;
+                                        border: 1px solid rgba(92, 119, 163, 0.25);
+                                        background: #f3f7ff;
+                                        color: #2f4b7a;
+                                        font-size: 12px;
+                                        font-weight: 700;
+                                        line-height: 1;
+                                        padding: 0;
+                                        cursor: pointer;
+                                        display: flex;
+                                        flex-direction: row;
+                                        align-items: center;
+                                        justify-content: center;
+
+                                        &:disabled {
+                                            opacity: 0.35;
+                                            cursor: not-allowed;
+                                        }
+
+                                        &.ehunter-quick-btn-remove {
+                                            border-color: rgba(217, 130, 130, 0.4);
+                                            background: #fff4f4;
+                                            color: #a64444;
+                                        }
+
+                                        &.ehunter-quick-btn-add {
+                                            border-color: rgba(88, 178, 122, 0.45);
+                                            background: #eefcf2;
+                                            color: #256a41;
+                                        }
+                                    }
                                 }
                             }
 
@@ -957,8 +1043,16 @@ onUnmounted(() => {
 
         > .ehunter-panel {
             width: 100%;
-            height: 100%;
+            height: 100dvh;
             border-radius: 0;
+
+            > .ehunter-panel-header {
+                padding-top: calc(12px + var(--ehunter-safe-top, 0px));
+
+                > .ehunter-close-btn {
+                    top: calc(10px + var(--ehunter-safe-top, 0px));
+                }
+            }
 
             > .ehunter-panel-body {
                 flex-direction: column;
@@ -969,9 +1063,15 @@ onUnmounted(() => {
                     border-bottom: 1px solid rgba(71, 89, 126, 0.15);
                     flex-direction: row;
                     overflow-x: auto;
+                    scrollbar-width: none;
                     white-space: nowrap;
                     gap: 6px;
                     padding: 10px;
+                    box-sizing: border-box;
+
+                    &::-webkit-scrollbar {
+                        display: none;
+                    }
 
                     > .ehunter-category {
                         flex-shrink: 0;
@@ -981,7 +1081,7 @@ onUnmounted(() => {
                 }
 
                 > .ehunter-content {
-                    padding: 12px 14px;
+                    padding: 12px 14px calc(20px + var(--ehunter-safe-bottom, 0px));
 
                     > .ehunter-group {
                         > .ehunter-row {
@@ -997,6 +1097,14 @@ onUnmounted(() => {
                 }
             }
         }
+    }
+}
+
+@media (hover: none), (pointer: coarse) {
+    .ehunter-shortcut-chip > .ehunter-chip-remove {
+        width: 10px;
+        margin-left: 4px;
+        opacity: 0.75;
     }
 }
 
@@ -1164,9 +1272,9 @@ onUnmounted(() => {
 
     &:hover,
     &:focus {
-        border-color: #6ed08f;
+        border-color: #6ed08f !important;
         background: #e9fff1 !important;
-        color: #1f7a3f;
+        color: #1f7a3f !important;
     }
 }
 </style>

@@ -119,4 +119,18 @@ onUnmounted(() => {
     background: rgba(46, 204, 113, 0.16);
   }
 }
+
+@media (pointer: coarse) {
+  .split-handle {
+    &.vertical .grip {
+      left: -10px;
+      width: 20px;
+    }
+
+    &.horizontal .grip {
+      top: -10px;
+      height: 20px;
+    }
+  }
+}
 </style>

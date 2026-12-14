@@ -28,10 +28,26 @@ type WindowWithEHunterBridge = Window & {
 const EHUNTER_STATUS_KEY = 'ehunter:reader:open'
 const EHUNTER_SWITCH_ID = 'ehunter-switch'
 const EHUNTER_CONTAINER_ID = 'ehunter-app'
+const EHUNTER_HOST_LOCK_STYLE_ID = 'ehunter-host-viewport-lock'
+const EHUNTER_HOST_OPEN_CLASS = 'ehunter-reader-open'
 const EHUNTER_OPEN_DURATION_MS = 720
 const EHUNTER_CLOSE_DURATION_MS = 580
 const EHUNTER_OPEN_EASING = 'cubic-bezier(0.22, 1, 0.36, 1)'
 const EHUNTER_CLOSE_EASING = 'cubic-bezier(0.55, 0.08, 0.68, 0.53)'
+
+function isMobileLike(): boolean {
+  const minWidth = Math.min(
+    window.innerWidth || 9999,
+    document.documentElement?.clientWidth || 9999,
+    window.visualViewport?.width || 9999,
+    window.screen?.width || 9999
+  )
+  return (
+    minWidth < 768 ||
+    window.matchMedia('(pointer: coarse)').matches ||
+    /iphone|ipad|ipod|android|mobile/i.test(navigator.userAgent)
+  )
+}
 
 function readEHunterStatus(): boolean {
   const value = PlatformService.storageGet(EHUNTER_STATUS_KEY, true)
@@ -57,17 +73,27 @@ function createEhunterSwitch(onOpen: () => void): void {
     existing.remove()
   }
 
+  const updateSwitchPosition = (): void => {
+    container.style.right = isMobileLike() ? '12px' : '80px'
+  }
+
   const container = document.createElement('div')
   container.style.display = 'flex'
   container.style.flexDirection = 'column'
   container.style.justifyContent = 'center'
   container.style.alignItems = 'center'
   container.style.position = 'fixed'
-  container.style.right = '100px'
+  container.style.width = '44px'
+  container.style.padding = '0 12px 12px'
+  container.style.boxSizing = 'border-box'
   container.style.top = '-150px'
   container.style.zIndex = '2147483646'
   container.style.cursor = 'pointer'
+  container.style.touchAction = 'manipulation'
+  container.style.setProperty('-webkit-tap-highlight-color', 'transparent')
   container.style.transition = 'all 0.2s cubic-bezier(.46,-0.23,.37,2.38)'
+  updateSwitchPosition()
+  window.addEventListener('resize', updateSwitchPosition)
   container.setAttribute('title', 'open eHunter')
   container.setAttribute('id', EHUNTER_SWITCH_ID)
   container.addEventListener('click', () => {
@@ -111,12 +137,35 @@ if (!detectionResult.platform) {
   let hadViewportMeta = false
   let viewportAdjusted = false
 
-  const isMobileLike = (): boolean => {
-    return window.matchMedia('(pointer: coarse)').matches || /iphone|ipad|ipod|android|mobile/i.test(navigator.userAgent)
+  const ensureHostViewportLockStyle = (): void => {
+    if (document.getElementById(EHUNTER_HOST_LOCK_STYLE_ID)) {
+      return
+    }
+    const style = document.createElement('style')
+    style.id = EHUNTER_HOST_LOCK_STYLE_ID
+    style.textContent = `
+      html.${EHUNTER_HOST_OPEN_CLASS},
+      html.${EHUNTER_HOST_OPEN_CLASS} > body {
+        overflow: hidden !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        height: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      html.${EHUNTER_HOST_OPEN_CLASS} > body > *:not(#${EHUNTER_CONTAINER_ID}):not(#${EHUNTER_SWITCH_ID}) {
+        display: none !important;
+      }
+    `
+    ;(document.head || document.documentElement).appendChild(style)
   }
 
-  const ensureEHViewportForOpen = (): void => {
-    if (detectionResult.platform !== Platform.EH || !isMobileLike()) {
+  const ensureMobileViewportForOpen = (): void => {
+    ensureHostViewportLockStyle()
+    document.documentElement.classList.add(EHUNTER_HOST_OPEN_CLASS)
+    window.scrollTo(0, 0)
+
+    if ((detectionResult.platform !== Platform.EH && detectionResult.platform !== Platform.NH) || !isMobileLike()) {
       return
     }
 
@@ -141,7 +190,9 @@ if (!detectionResult.platform) {
     viewportMeta.setAttribute('content', desiredContent)
   }
 
-  const restoreEHViewportOnClose = (): void => {
+  const restoreMobileViewportOnClose = (): void => {
+    document.documentElement.classList.remove(EHUNTER_HOST_OPEN_CLASS)
+
     if (!viewportAdjusted) {
       return
     }
@@ -188,7 +239,12 @@ if (!detectionResult.platform) {
       container.classList.add('normalize')
       container.style.position = 'fixed'
       container.style.height = '100%'
+      container.style.height = '100dvh'
+      if (!container.style.height) {
+        container.style.height = '100%'
+      }
       container.style.width = '100%'
+      container.style.overscrollBehavior = 'none'
       container.style.transitionProperty = 'top'
       container.style.transitionDuration = `${EHUNTER_OPEN_DURATION_MS}ms`
       container.style.transitionTimingFunction = EHUNTER_OPEN_EASING
@@ -235,7 +291,7 @@ if (!detectionResult.platform) {
 
           const handleClose = () => {
             writeEHunterStatus(false)
-            restoreEHViewportOnClose()
+            restoreMobileViewportOnClose()
             document.body.style.overflow = ''
             const root = document.getElementById(EHUNTER_CONTAINER_ID)
             if (root) {
@@ -269,6 +325,9 @@ if (!detectionResult.platform) {
   }
 
   const toggleEHunterView = (show: boolean): void => {
+    if (show) {
+      ensureMobileViewportForOpen()
+    }
     const container = ensureMounted()
     clearHideTimer()
     container.style.transitionProperty = 'top'
@@ -281,7 +340,6 @@ if (!detectionResult.platform) {
     document.body.style.overflow = show ? 'hidden' : ''
 
     if (show) {
-      ensureEHViewportForOpen()
       container.style.visibility = 'visible'
       container.style.pointerEvents = 'auto'
       requestAnimationFrame(() => {
@@ -290,7 +348,7 @@ if (!detectionResult.platform) {
       return
     }
 
-    restoreEHViewportOnClose()
+    restoreMobileViewportOnClose()
     container.style.top = '-100%'
     scheduleHideContainer(container, EHUNTER_CLOSE_DURATION_MS)
   }

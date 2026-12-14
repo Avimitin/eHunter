@@ -14,6 +14,8 @@ export function useTouchLongPress(options: UseTouchLongPressOptions) {
     const touchStartX = ref(0)
     const touchStartY = ref(0)
     const touchMoved = ref(false)
+    const wasLongPressed = ref(false)
+    const lastLongPressAt = ref(0)
 
     function clearTouchLongPressTimer() {
         if (touchLongPressTimerId.value !== null) {
@@ -23,6 +25,7 @@ export function useTouchLongPress(options: UseTouchLongPressOptions) {
     }
 
     function onTouchStart(e: TouchEvent) {
+        wasLongPressed.value = false
         if (!shouldHandle()) {
             return
         }
@@ -37,6 +40,8 @@ export function useTouchLongPress(options: UseTouchLongPressOptions) {
         clearTouchLongPressTimer()
         touchLongPressTimerId.value = window.setTimeout(() => {
             if (!touchMoved.value) {
+                wasLongPressed.value = true
+                lastLongPressAt.value = performance.now()
                 onLongPress(t.clientX, t.clientY)
             }
             clearTouchLongPressTimer()
@@ -56,12 +61,26 @@ export function useTouchLongPress(options: UseTouchLongPressOptions) {
         }
     }
 
-    function onTouchEnd() {
+    function onTouchEnd(e?: TouchEvent) {
         clearTouchLongPressTimer()
+        if (wasLongPressed.value) {
+            if (e) {
+                if (e.cancelable) {
+                    e.preventDefault()
+                }
+                e.stopPropagation()
+            }
+            wasLongPressed.value = false
+        }
     }
 
     function onTouchCancel() {
         clearTouchLongPressTimer()
+        wasLongPressed.value = false
+    }
+
+    function isRecentLongPress() {
+        return performance.now() - lastLongPressAt.value < 500
     }
 
     onBeforeUnmount(() => {
@@ -74,5 +93,6 @@ export function useTouchLongPress(options: UseTouchLongPressOptions) {
         onTouchEnd,
         onTouchCancel,
         clearTouchLongPressTimer,
+        isRecentLongPress,
     }
 }

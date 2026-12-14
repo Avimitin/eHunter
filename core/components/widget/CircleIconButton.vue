@@ -39,18 +39,22 @@ defineEmits(['click'])
 @import "../../style/_variables";
 
 .circle-icon-button {
-    height: 26px;
-    width: 26px;
+    height: 30px;
+    width: 30px;
+    display: flex;
+    flex-direction: row;
     background: $top_bar_float_btn_bg;
+    backdrop-filter: blur(4px);
     border-radius: 50%;
     justify-content: center;
     align-items: center;
     cursor: pointer;
     user-select: none;
+    -webkit-tap-highlight-color: transparent;
     transition: all 0.2s;
     &.big {
-        height: 36px;
-        width: 36px;
+        height: 38px;
+        width: 38px;
     }
     > svg {
         fill: $top_bar_float_btn_icon_color;
@@ -80,9 +84,22 @@ defineEmits(['click'])
         }
     }
     &:active {
+        transform: scale(0.94);
         background: $top_bar_float_btn_active_bg;
         > svg {
             fill: $top_bar_float_btn_active_icon_color;
+        }
+    }
+}
+
+@media only screen and (max-width: 767px) {
+    .circle-icon-button {
+        height: 36px;
+        width: 36px;
+
+        > svg {
+            height: 20px;
+            width: 20px;
         }
     }
 }

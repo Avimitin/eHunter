@@ -357,6 +357,7 @@ $clouds: #ecf0f1;
     align-items: center;
     justify-content: center;
     height: 100vh;
+    height: 100dvh;
 }
 
 .ehunter-error {
@@ -367,6 +368,9 @@ $clouds: #ecf0f1;
     background: #333;
     color: #fff;
     min-height: 100vh;
+    min-height: 100dvh;
+    box-sizing: border-box;
+    overflow-y: auto;
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     text-align: left;
 }

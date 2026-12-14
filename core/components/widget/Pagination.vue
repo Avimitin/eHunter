@@ -15,7 +15,8 @@
 <script setup>
 import LeftArrowIcon from '../../assets/svg/left_arrow.svg?component'
 import RightArrowIcon from '../../assets/svg/right_arrow.svg?component'
-import { ref, computed } from 'vue'
+import { store } from '../../store/app'
+import { computed } from 'vue'
 
 const props = defineProps({
     curIndex: Number,
@@ -23,7 +24,15 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['change'])
-const pageRange = ref(3)
+const pageRange = computed(() => {
+    if (store.viewportWidth > 0 && store.viewportWidth < 520) {
+        return 1
+    }
+    if (store.viewportWidth > 0 && store.viewportWidth < 860) {
+        return 2
+    }
+    return 3
+})
 
 const pages = computed(() => {
     let list = [];
@@ -95,14 +104,17 @@ section {
 }
 
 .ehunter-pagination {
+    display: flex;
+    flex-direction: row;
     justify-content: center;
     align-items: center;
+    max-width: 100%;
+    flex-wrap: nowrap;
     transition: $transition;
 
     >span {
         font-size: $font_size;
-        line-height: $item_size;
-        // background: $pagination_item_background_actived__color;
+        line-height: 30px;
         text-align: center;
         color: $pagination_item_text_normal_color;
         transition: $transition;
@@ -113,16 +125,22 @@ section {
     }
 
     >.item {
-        margin: 0 $item_margin;
-        width: $item_size;
-        height: $item_size;
+        margin: 0 3px;
+        min-width: 28px;
+        width: auto;
+        height: 30px;
+        padding: 0 6px;
+        box-sizing: border-box;
+        display: flex;
+        flex-direction: row;
         justify-content: center;
-        align-content: center;
-        border-radius: 6%;
+        align-items: center;
+        border-radius: 6px;
         cursor: pointer;
         user-select: none;
         background: transparent;
         transition: $transition;
+        flex-shrink: 0;
 
         &:hover {
             background: $pagination_item_background_hovered__color;
@@ -142,7 +160,6 @@ section {
             }
         }
 
-        // icon disabled style
         &.disable {
             cursor: not-allowed;
 
@@ -157,6 +174,22 @@ section {
                     fill: $pagination_icon_disabled_color;
                 }
             }
+        }
+    }
+}
+
+@media only screen and (max-width: 767px) {
+    .ehunter-pagination {
+        >span {
+            font-size: 13px;
+            line-height: 32px;
+        }
+
+        >.item {
+            margin: 0 2px;
+            min-width: 28px;
+            height: 32px;
+            padding: 0 5px;
         }
     }
 }

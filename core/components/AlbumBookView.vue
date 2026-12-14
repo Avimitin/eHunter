@@ -1,24 +1,43 @@
 <template>
-    <section :class="['album-book-view', `mode-${store.pageTurnAnimationMode}`]" @wheel="handleWheelFlipEvent" @click="onClickBg">
-        <Transition
-            v-for="spread in cachedBookSpreadList"
-            :key="spread.spreadIndex"
-            :name="bookTransitionName">
-        <div
-            v-show="spread.spreadIndex === curSpreadIndex"
-            class="book-spread"
-            :style="spreadStyle(spread.spreadIndex)">
-            <div class="book-page-container"
-                v-for="i in spread.pageList"
-                :key="`${spread.spreadIndex}-${i.pageIndex}`"
-                :style="pageContainerStyle(i)">
-                <BookPageView
-                    :index="i.pageIndex"
-                    :active="true"
-                    :active-load="true" />
+    <section
+        ref="bookViewRef"
+        :class="['album-book-view', `mode-${store.pageTurnAnimationMode}`]"
+        @wheel="handleWheelFlipEvent"
+        @touchstart="onTouchStart"
+        @touchmove="onTouchMove"
+        @touchend="onTouchEnd"
+        @touchcancel="onTouchCancel"
+        @click="onClickBg">
+        <div class="book-zoom-stage" :style="zoomTransformStyle">
+            <Transition
+                v-for="spread in cachedBookSpreadList"
+                :key="spread.spreadIndex"
+                :name="bookTransitionName">
+            <div
+                v-show="spread.spreadIndex === curSpreadIndex"
+                class="book-spread"
+                :style="spreadStyle(spread.spreadIndex)">
+                <div class="book-page-container"
+                    v-for="i in spread.pageList"
+                    :key="`${spread.spreadIndex}-${i.pageIndex}`"
+                    :style="pageContainerStyle(i)">
+                    <BookPageView
+                        :index="i.pageIndex"
+                        :active="true"
+                        :active-load="true" />
+                </div>
             </div>
+            </Transition>
         </div>
-        </Transition>
+        <button
+            v-if="isZoomed"
+            type="button"
+            class="reset-zoom-pill"
+            @click.stop="resetZoom"
+            @touchstart.stop
+            @touchend.stop>
+            {{ `${zoomScale.toFixed(1)}x · ${i18n.resetZoom} ×` }}
+        </button>
         <transition name="center-horizontal-fade">
             <Pagination
                 v-if="store.showBookPagination && spreadPageSum > 1"
@@ -39,8 +58,16 @@
 import BookPageView from './BookPageView.vue'
 import Pagination from './widget/Pagination.vue'
 import type { StyleValue } from 'vue'
-import { computed } from 'vue'
-import { store, storeAction, computedAlbumViewportRatio, computedAlbumViewportHeight, computedAlbumViewportWidth } from '../store/app'
+import { computed, ref, watch } from 'vue'
+import {
+    store,
+    storeAction,
+    computedAlbumViewportRatio,
+    computedAlbumViewportHeight,
+    computedAlbumViewportWidth,
+    computedIsMobileViewport,
+} from '../store/app'
+import { i18n } from '../store/i18n'
 import { handleWheelFlipEvent } from '../store/event'
 import {
     buildBookSpreads,
@@ -48,6 +75,7 @@ import {
     pickBookSpreadAnchorPage,
     getBookCoverPlaceholderHeightOfWidth,
 } from '../model/bookSpread'
+import { useBookTouchInteraction } from './composables/useBookTouchInteraction'
 
 interface BookPageDisplayParam {
     pageIndex: number,
@@ -55,6 +83,54 @@ interface BookPageDisplayParam {
     width: number,
     top: number,
     right: number,
+}
+
+const bookViewRef = ref<HTMLElement | null>(null)
+
+const isDesktopPointer = computed(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) {
+        return true
+    }
+    return window.matchMedia('(hover: hover) and (pointer: fine)').matches
+})
+
+function turnSpread(stepDelta: 1 | -1) {
+    const delta = store.isReverseFlip ? -stepDelta : stepDelta
+    storeAction.setCurViewIndex(store.curViewIndex + delta * store.pagesPerScreen, 'book-gesture')
+}
+
+const {
+    zoomScale,
+    isZoomed,
+    zoomTransformStyle,
+    resetZoom,
+    onTouchStart: onBookTouchStart,
+    onTouchMove,
+    onTouchEnd: onBookTouchEnd,
+    onTouchCancel,
+    shouldSuppressClick,
+    handleCenterTouchTap,
+} = useBookTouchInteraction({
+    containerRef: bookViewRef,
+    onHorizontalSwipe: (dx: number) => {
+        if (store.bookDirection === 0) {
+            turnSpread(dx > 0 ? 1 : -1)
+        } else {
+            turnSpread(dx < 0 ? 1 : -1)
+        }
+    },
+})
+
+let lastTouchAt = 0
+
+function onTouchStart(e: TouchEvent) {
+    lastTouchAt = performance.now()
+    onBookTouchStart(e)
+}
+
+function onTouchEnd(e: TouchEvent) {
+    lastTouchAt = performance.now()
+    onBookTouchEnd(e)
 }
 
 function pageContainerStyle(page: BookPageDisplayParam): StyleValue {
@@ -112,11 +188,11 @@ function calcScreenPageSize(screen: number[]): BookPageDisplayParam[] {
             : getBookCoverPlaceholderHeightOfWidth()
         let height = width * heightOfWidth
         let top = computedAlbumViewportHeight.value / 2 - height / 2
-        if (store.showTopBar) {
+        if (store.showTopBar && !computedIsMobileViewport.value) {
             top += store.topBarHeight
         }
-            result.push({
-                pageIndex: pageIndex,
+        result.push({
+            pageIndex: pageIndex,
             height: height,
             width: width,
             top: top,
@@ -174,36 +250,89 @@ const spreadPageSum = computed(() => {
     return bookSpreads.value.length
 })
 
+watch(curSpreadIndex, () => {
+    resetZoom()
+})
+
+watch(() => store.readingMode, () => {
+    resetZoom()
+})
+
 function selectSpreadIndex(spreadIndex: number) {
     const targetSpread = bookSpreads.value[spreadIndex]
     const targetPageIndex = pickBookSpreadAnchorPage(targetSpread, store.curViewIndex)
     storeAction.setCurViewIndex(targetPageIndex, 'book-pagination')
 }
 
+const isForwardMove = computed(() => store.flipDirection === 0)
+const moveContentLeft = computed(() => {
+    const ltr = store.bookDirection === 1
+    const forward = store.isReverseFlip ? !isForwardMove.value : isForwardMove.value
+    return ltr ? forward : !forward
+})
+
 const bookTransitionName = computed(() => {
     if (store.pageTurnAnimationMode === 'none') {
         return 'screen-none'
     }
     if (store.pageTurnAnimationMode === 'slide') {
-        return store.flipDirection == 0 ? 'screen-slide-next' : 'screen-slide-prev'
+        return moveContentLeft.value ? 'screen-slide-left' : 'screen-slide-right'
     }
     return store.flipDirection == 0 ? 'screen-flip' : 'screen-flip-reverse'
 })
 
-function onClickBg(e: any) {
-    let y = e.clientY
-    switch(true) {
-        case y >= 0 && y < store.viewportHeight * 0.3:
-            storeAction.setCurViewIndex(store.curViewIndex - store.pagesPerScreen, 'click')
-            break
-        case y >= store.viewportHeight * 0.3 && y <= store.viewportHeight * 0.7:
-            break
-        case y >= store.viewportHeight * 0.7 && y <= store.viewportHeight:
-            storeAction.setCurViewIndex(store.curViewIndex + store.pagesPerScreen, 'click')
-            break
+function onClickBg(e: MouseEvent) {
+    if (shouldSuppressClick()) {
+        return
     }
-}
+    const rect = bookViewRef.value?.getBoundingClientRect()
+    if (!rect || rect.width <= 0 || rect.height <= 0) {
+        return
+    }
+    const isTouchSource =
+        !isDesktopPointer.value ||
+        (e as PointerEvent).pointerType === 'touch' ||
+        performance.now() - lastTouchAt < 500
 
+    if (isZoomed.value) {
+        if (isTouchSource) {
+            handleCenterTouchTap(e.clientX, e.clientY, rect, () => {
+                storeAction.toggleShowTopBar()
+            })
+        } else {
+            storeAction.toggleShowTopBar()
+        }
+        return
+    }
+
+    const nx = (e.clientX - rect.left) / rect.width
+    const ny = (e.clientY - rect.top) / rect.height
+
+    if (nx < 0.28) {
+        turnSpread(store.bookDirection === 0 ? 1 : -1)
+        return
+    }
+    if (nx > 0.72) {
+        turnSpread(store.bookDirection === 0 ? -1 : 1)
+        return
+    }
+    if (ny < 0.24) {
+        turnSpread(-1)
+        return
+    }
+    if (ny > 0.76) {
+        turnSpread(1)
+        return
+    }
+
+    if (isTouchSource) {
+        handleCenterTouchTap(e.clientX, e.clientY, rect, () => {
+            storeAction.toggleShowTopBar()
+        })
+        return
+    }
+    storeAction.toggleShowTopBar()
+}
 </script>
 
 <style lang="scss" scoped>
@@ -217,110 +346,134 @@ function onClickBg(e: any) {
     overflow: hidden;
     height: 100%;
     width: 100%;
-    // transition: all 0.5s ease;
-    
-    > .book-spread {
-        position: absolute;
-        inset: 0;
+    touch-action: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+
+    > .book-zoom-stage {
+        position: relative;
         width: 100%;
         height: 100%;
         transform-style: preserve-3d;
 
-        > .book-page-container {
-            user-select: none;
+        > .book-spread {
             position: absolute;
-            box-sizing: border-box;
-            box-shadow: 0px 19px 10px -8px rgba(0,0,0,0.35);
-            overflow: visible;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            transform-style: preserve-3d;
 
-            &:hover {
-                z-index: 13050 !important;
+            > .book-page-container {
+                user-select: none;
+                position: absolute;
+                box-sizing: border-box;
+                box-shadow: 0px 19px 10px -8px rgba(0,0,0,0.35);
+                overflow: visible;
+
+                &:hover {
+                    z-index: 13050 !important;
+                }
             }
         }
     }
 
-    > .book-page-container {
-        user-select: none;
+    > .reset-zoom-pill {
         position: absolute;
-        // transition: all 0.5s ease-in-out;
-        box-sizing: border-box;
-        box-shadow: 0px 19px 10px -8px rgba(0,0,0,0.35);
+        top: calc(10px + var(--ehunter-safe-top, 0px));
+        left: calc(10px + var(--ehunter-safe-left, 0px));
+        z-index: 12050;
+        height: 30px;
+        padding: 0 12px;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, 0.28);
+        background: rgba(16, 22, 30, 0.78);
+        backdrop-filter: blur(8px);
+        color: #ffffff;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        justify-content: center;
     }
 
     &.mode-realistic {
-        perspective: 1800px;
-        perspective-origin: 50% 50%;
+        > .book-zoom-stage {
+            perspective: 1800px;
+            perspective-origin: 50% 50%;
 
-        > .book-spread {
-            backface-visibility: hidden;
-            will-change: transform, opacity;
-            overflow: visible;
-            --curl-before-opacity: 0;
-            --curl-after-opacity: 0;
-            --curl-before-transform: translateX(0) scaleX(1);
-            --curl-after-transform: translateX(0) scaleX(1);
-
-            &::before,
-            &::after {
-                content: '';
-                position: absolute;
-                inset: -2% -1%;
-                pointer-events: none;
-                opacity: var(--curl-before-opacity);
-                transition: opacity .42s ease, transform .42s cubic-bezier(0.22, 0.61, 0.36, 1);
-            }
-
-            // page curl highlight
-            &::before {
-                background: radial-gradient(
-                    120% 85% at 52% 50%,
-                    rgba(255, 255, 255, 0.32) 0%,
-                    rgba(255, 255, 255, 0.12) 26%,
-                    rgba(255, 255, 255, 0.02) 62%,
-                    rgba(255, 255, 255, 0) 100%
-                );
-                mix-blend-mode: screen;
-            }
-
-            // inner fold shadow near spine
-            &::after {
-                background: linear-gradient(
-                    90deg,
-                    rgba(0, 0, 0, 0.34) 0%,
-                    rgba(0, 0, 0, 0.16) 14%,
-                    rgba(0, 0, 0, 0.06) 30%,
-                    rgba(0, 0, 0, 0) 55%
-                );
-                opacity: var(--curl-after-opacity);
-                transform: var(--curl-after-transform);
-            }
-
-            &::before {
-                transform: var(--curl-before-transform);
-            }
-
-            > .book-page-container {
+            > .book-spread {
+                backface-visibility: hidden;
+                will-change: transform, opacity;
                 overflow: visible;
+                --curl-before-opacity: 0;
+                --curl-after-opacity: 0;
+                --curl-before-transform: translateX(0) scaleX(1);
+                --curl-after-transform: translateX(0) scaleX(1);
 
+                &::before,
                 &::after {
                     content: '';
                     position: absolute;
-                    inset: 0;
+                    inset: -2% -1%;
                     pointer-events: none;
+                    opacity: var(--curl-before-opacity);
+                    transition: opacity .36s ease, transform .36s cubic-bezier(0.22, 0.61, 0.36, 1);
+                }
+
+                // page curl highlight
+                &::before {
+                    background: radial-gradient(
+                        120% 85% at 52% 50%,
+                        rgba(255, 255, 255, 0.32) 0%,
+                        rgba(255, 255, 255, 0.12) 26%,
+                        rgba(255, 255, 255, 0.02) 62%,
+                        rgba(255, 255, 255, 0) 100%
+                    );
+                    mix-blend-mode: screen;
+                }
+
+                // inner fold shadow near spine
+                &::after {
                     background: linear-gradient(
                         90deg,
-                        rgba(0, 0, 0, 0.16) 0%,
-                        rgba(0, 0, 0, 0.04) 18%,
-                        rgba(255, 255, 255, 0) 60%
+                        rgba(0, 0, 0, 0.34) 0%,
+                        rgba(0, 0, 0, 0.16) 14%,
+                        rgba(0, 0, 0, 0.06) 30%,
+                        rgba(0, 0, 0, 0) 55%
                     );
-                    opacity: 0.35;
+                    opacity: var(--curl-after-opacity);
+                    transform: var(--curl-after-transform);
+                }
+
+                &::before {
+                    transform: var(--curl-before-transform);
+                }
+
+                > .book-page-container {
+                    overflow: visible;
+
+                    &::after {
+                        content: '';
+                        position: absolute;
+                        inset: 0;
+                        pointer-events: none;
+                        background: linear-gradient(
+                            90deg,
+                            rgba(0, 0, 0, 0.16) 0%,
+                            rgba(0, 0, 0, 0.04) 18%,
+                            rgba(255, 255, 255, 0) 60%
+                        );
+                        opacity: 0.35;
+                    }
                 }
             }
         }
     }
 
     &.mode-slide {
-        > .book-spread {
+        > .book-zoom-stage > .book-spread {
             will-change: transform, opacity;
             backface-visibility: hidden;
             box-shadow: 0 16px 26px -14px rgba(0, 0, 0, 0.38);
@@ -333,9 +486,9 @@ function onClickBg(e: any) {
         left: 50%;
         transform: translateX(-50%);
         background: $book_view_pagination_bg;
-        border-radius: 3px;
-        opacity: 0.5;
-        box-shadow: 1px 1px 5px 1px rgba(0, 0, 0, 0.1);
+        border-radius: 6px;
+        opacity: 0.68;
+        box-shadow: 1px 1px 8px 1px rgba(0, 0, 0, 0.25);
         transition: all 0.3s ease;
         z-index: 12000;
 
@@ -365,7 +518,6 @@ function onClickBg(e: any) {
         bottom: 0;
         background-color: red;
         pointer-events: none;
-
     }
     .pre {
         position: absolute;
@@ -375,7 +527,6 @@ function onClickBg(e: any) {
         top: 0;
         background-color: green;
         pointer-events: none;
-
     }
     .setting {
         position: absolute;
@@ -392,7 +543,7 @@ function onClickBg(e: any) {
 // transition styles
 .screen-flip-enter-active,
 .screen-flip-leave-active {
-  transition: transform .46s cubic-bezier(0.22, 0.61, 0.36, 1), opacity .46s ease;
+    transition: transform .36s cubic-bezier(0.22, 0.61, 0.36, 1), opacity .36s ease;
 }
 .screen-flip-enter-from {
     transform-origin: right center;
@@ -405,9 +556,9 @@ function onClickBg(e: any) {
 }
 
 .screen-flip-leave-to {
-  transform-origin: left center;
-  transform: translate3d(-16%, 0, 0) rotateY(-80deg) rotateX(-2.8deg) skewY(2.6deg) scale(0.91, 0.97);
-  opacity: 0;
+    transform-origin: left center;
+    transform: translate3d(-16%, 0, 0) rotateY(-80deg) rotateX(-2.8deg) skewY(2.6deg) scale(0.91, 0.97);
+    opacity: 0;
     --curl-before-opacity: 0.78;
     --curl-after-opacity: 0.82;
     --curl-before-transform: translateX(5.2%) scaleX(1.16);
@@ -416,7 +567,7 @@ function onClickBg(e: any) {
 
 .screen-flip-reverse-enter-active,
 .screen-flip-reverse-leave-active {
-  transition: transform .46s cubic-bezier(0.22, 0.61, 0.36, 1), opacity .46s ease;
+    transition: transform .36s cubic-bezier(0.22, 0.61, 0.36, 1), opacity .36s ease;
 }
 .screen-flip-reverse-enter-from {
     transform-origin: left center;
@@ -429,39 +580,39 @@ function onClickBg(e: any) {
 }
 
 .screen-flip-reverse-leave-to {
-  transform-origin: right center;
-  transform: translate3d(16%, 0, 0) rotateY(80deg) rotateX(2.8deg) skewY(-2.6deg) scale(0.91, 0.97);
-  opacity: 0;
+    transform-origin: right center;
+    transform: translate3d(16%, 0, 0) rotateY(80deg) rotateX(2.8deg) skewY(-2.6deg) scale(0.91, 0.97);
+    opacity: 0;
     --curl-before-opacity: 0.78;
     --curl-after-opacity: 0.82;
     --curl-before-transform: translateX(-5.2%) scaleX(-1.16);
     --curl-after-transform: translateX(-3.8%) scaleX(-1.24);
 }
 
-.screen-slide-next-enter-active,
-.screen-slide-next-leave-active,
-.screen-slide-prev-enter-active,
-.screen-slide-prev-leave-active {
-    transition: transform .44s cubic-bezier(0.22, 0.74, 0.2, 1), opacity .44s ease;
+.screen-slide-left-enter-active,
+.screen-slide-left-leave-active,
+.screen-slide-right-enter-active,
+.screen-slide-right-leave-active {
+    transition: transform .28s cubic-bezier(0.22, 0.74, 0.2, 1), opacity .28s ease;
 }
 
-.screen-slide-next-enter-from {
-    transform: translate3d(0, 102%, 0);
-    opacity: 0.95;
+.screen-slide-left-enter-from {
+    transform: translate3d(100%, 0, 0);
+    opacity: 0.96;
 }
 
-.screen-slide-next-leave-to {
-    transform: translate3d(0, -102%, 0);
+.screen-slide-left-leave-to {
+    transform: translate3d(-100%, 0, 0);
     opacity: 0;
 }
 
-.screen-slide-prev-enter-from {
-    transform: translate3d(0, -102%, 0);
-    opacity: 0.95;
+.screen-slide-right-enter-from {
+    transform: translate3d(-100%, 0, 0);
+    opacity: 0.96;
 }
 
-.screen-slide-prev-leave-to {
-    transform: translate3d(0, 102%, 0);
+.screen-slide-right-leave-to {
+    transform: translate3d(100%, 0, 0);
     opacity: 0;
 }
 
@@ -475,5 +626,4 @@ function onClickBg(e: any) {
     opacity: 1;
     transform: none;
 }
-
 </style>

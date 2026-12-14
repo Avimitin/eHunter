@@ -46,7 +46,7 @@ import {
     thumbVerticalItemGap,
     thumbVerticalItemPaddingX,
 } from '../model/layout'
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, onMounted, nextTick } from 'vue'
 import { i18n } from '../store/i18n'
 import ExpandIcon from '../assets/svg/expand.svg?component'
 import ThumbView from './ThumbView.vue'
@@ -75,7 +75,10 @@ const emit = defineEmits<{
     (e: 'open-thumb-expand'): void
 }>()
 const updaterName = 'thumb'
-const scrollView = ref<null | { scrollTo: (offset: number, duration: number, axis: 'x' | 'y') => void }>(null)
+const scrollView = ref<null | {
+    scrollTo: (offset: number, duration: number, axis: 'x' | 'y') => void
+    getClientSize?: () => { width: number; height: number; scrollHeight: number }
+}>(null)
 const thumbContainers = ref<HTMLElement[] | null>(null)
 
 const indicatorOffset = computed(() => {
@@ -120,16 +123,22 @@ function onClickExpand() {
     emit('open-thumb-expand')
 }
 
-function scrollToActiveThumb(targetIndex: number) {
+function scrollToActiveThumb(targetIndex: number, durationOverride?: number) {
     if (!scrollView.value || !thumbContainers.value || targetIndex < 0) {
         return
     }
-    const scrollDuration = store.readingMode === 1 ? 260 : 1000
+    const scrollDuration = durationOverride !== undefined
+        ? durationOverride
+        : (store.readingMode === 1 ? 260 : 500)
+    const size = scrollView.value.getClientSize?.() || { width: 0, height: 0 }
     if (isDockBottom.value) {
         const sorted = [...thumbContainers.value].sort((a, b) => a.offsetLeft - b.offsetLeft)
         const target = sorted[targetIndex]
         if (target) {
-            scrollView.value.scrollTo(target.offsetLeft, scrollDuration, 'x')
+            const centered = size.width > 0
+                ? Math.max(0, target.offsetLeft - size.width / 2 + target.offsetWidth / 2)
+                : target.offsetLeft
+            scrollView.value.scrollTo(centered, scrollDuration, 'x')
             return
         }
         scrollView.value.scrollTo(0, scrollDuration, 'x')
@@ -138,11 +147,26 @@ function scrollToActiveThumb(targetIndex: number) {
     const sorted = [...thumbContainers.value].sort((a, b) => a.offsetTop - b.offsetTop)
     const target = sorted[targetIndex]
     if (target) {
-        scrollView.value.scrollTo(target.offsetTop, scrollDuration, 'y')
+        const centered = size.height > 0
+            ? Math.max(0, target.offsetTop - size.height / 2 + target.offsetHeight / 2)
+            : target.offsetTop
+        scrollView.value.scrollTo(centered, scrollDuration, 'y')
         return
     }
     scrollView.value.scrollTo(0, scrollDuration, 'y')
 }
+
+onMounted(() => {
+    nextTick(() => {
+        scrollToActiveThumb(activeThumbIndex.value, 0)
+    })
+})
+
+watch(() => store.thumbDockSlot, () => {
+    nextTick(() => {
+        scrollToActiveThumb(activeThumbIndex.value, 0)
+    })
+})
 
 watch(() => store.curViewIndex, (newVal) => {
     if (store.curViewIndexUpdater !== updaterName) {
@@ -356,7 +380,7 @@ watch(() => store.curViewIndex, (newVal) => {
             width: 100%;
             height: 100%;
             flex-direction: row;
-            overflow-x: overlay;
+            overflow-x: auto;
             overflow-y: hidden;
 
             > .header {

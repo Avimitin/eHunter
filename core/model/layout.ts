@@ -104,7 +104,38 @@ export function computeBottomHeaderLetterSpacingEm(thumbViewHeight: number): num
     return Math.max(0.02, Math.min(0.2, spacing))
 }
 
+export function isMobileLayoutViewport(): boolean {
+    if (typeof window === 'undefined') {
+        return false
+    }
+    const effectiveWidth = Math.min(
+        window.innerWidth || 9999,
+        document.documentElement?.clientWidth || 9999,
+        window.visualViewport?.width || 9999
+    )
+    if (effectiveWidth > 0 && effectiveWidth < 768) {
+        return true
+    }
+    if (/iphone|ipod|android.*mobile|windows phone|mobile/i.test(navigator.userAgent)) {
+        return true
+    }
+    try {
+        if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches && Math.min(effectiveWidth, window.screen?.width || 9999) < 900) {
+            return true
+        }
+    } catch (e) {
+    }
+    return false
+}
+
 export function createDefaultModeLayout(mode: ReaderModeLayoutKey): ReaderModeLayoutState {
+    if (isMobileLayoutViewport()) {
+        return {
+            thumbSlot: 'bottom',
+            thumbSizePx: clampThumbSize('bottom', 148),
+            updatedAt: now(),
+        }
+    }
     return {
         thumbSlot: 'left',
         thumbSizePx: clampThumbSize('left', 150),

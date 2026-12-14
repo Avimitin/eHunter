@@ -1,9 +1,11 @@
 <template>
-    <div class="num-drop-option">
+    <div class="num-drop-option" @click="onTriggerAreaClick">
         <DropOption :list="dropOptions" :has-custom-option="true" :cur-val="formatName(props.curVal)" @change="onDropOptionChange"
             :format-fn="props.formatFn" />
-        <PopSlider :active="popSliderActive" :init="props.curVal" :is-float="props.isFloat" :max="props.max" :min="props.min"
-            :step="1" @change="onPopSliderChange" @close="onClosePopSlider" />
+        <div class="pop-slider-anchor">
+            <PopSlider :active="popSliderActive" :init="props.curVal" :is-float="props.isFloat" :max="props.max" :min="props.min"
+                :step="1" @change="onPopSliderChange" @close="onClosePopSlider" />
+        </div>
     </div>
 </template>
 
@@ -51,6 +53,12 @@ const emit = defineEmits(['change'])
 
 const popSliderActive = ref(false)
 
+function onTriggerAreaClick() {
+    if (popSliderActive.value) {
+        popSliderActive.value = false
+    }
+}
+
 function onDropOptionChange(val, index) {
     if (index == props.quickOptions.length) {
         popSliderActive.value = true
@@ -78,5 +86,17 @@ div {
 
 .num-drop-option {
     position: relative;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+
+    > .pop-slider-anchor {
+        position: absolute;
+        left: 0;
+        bottom: 0;
+        width: 100%;
+        height: 0;
+        pointer-events: none;
+    }
 }
 </style>

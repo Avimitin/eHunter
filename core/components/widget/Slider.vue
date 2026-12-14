@@ -1,10 +1,16 @@
 <template>
-    <div class="slider" @mousedown="handleMouseDown" @click="handleClick" ref="slider">
+    <div
+        class="slider"
+        ref="slider"
+        @pointerdown.stop="onPointerDown"
+        @pointermove.stop="onPointerMove"
+        @pointerup.stop="onPointerUp"
+        @pointercancel.stop="onPointerUp"
+        @click.stop
+    >
         <div class="track"></div>
-        <div class="fill" :style="{ 'width': fillScale + '%' }"></div>
-        <div class="thumb"
-            :style="{ 'left': fillScale + '%', 'width': isHolding ? '15px' : undefined, 'height': isHolding ? '15px' : undefined }">
-        </div>
+        <div class="fill" :style="{ width: fillScale + '%' }"></div>
+        <div class="thumb" :class="{ active: isHolding }" :style="{ left: fillScale + '%' }"></div>
     </div>
 </template>
 
@@ -22,74 +28,69 @@ const emit = defineEmits(['change'])
 
 const val = ref(props.init)
 const isHolding = ref(false)
-const oldMouseX = ref(0)
-const oldVal = ref(0)
-const widthRatio = ref(0)
+const activePointerId = ref<number | null>(null)
 const slider = ref<HTMLDivElement | null>(null)
 
 const fillScale = computed(() => {
-    return (val.value - props.min) / ((props.max - props.min) / 100)
+    const span = props.max - props.min
+    if (span <= 0) {
+        return 0
+    }
+    const pct = ((val.value - props.min) / span) * 100
+    return Math.max(0, Math.min(100, pct))
 })
 
 watch(() => props.init, (newVal) => {
     val.value = newVal
 })
 
-function getWidthRatio() {
-    return slider.value!.offsetWidth / (props.max - props.min)
+function updateFromClientX(clientX: number) {
+    if (!slider.value) {
+        return
+    }
+    const rect = slider.value.getBoundingClientRect()
+    const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)))
+    const raw = props.min + ratio * (props.max - props.min)
+    const step = props.step > 0 ? props.step : 1
+    const stepped = Math.round((raw - props.min) / step) * step + props.min
+    const clamped = Math.min(props.max, Math.max(props.min, Number(stepped.toFixed(4))))
+    if (clamped !== val.value) {
+        val.value = clamped
+        emit('change', clamped)
+    }
 }
 
-function handleClick(e) {
-    const x = props.min + e.offsetX / getWidthRatio()
-    onChange(x)
-}
-
-function getValByStep(x) {
-    for (let i = props.min; i <= props.max; i = i + props.step) {
-        if (i > x) {
-            if (i === props.min) {
-                return Number(i.toFixed(0))
-            } else {
-                return Number((i - props.step).toFixed(0))
-            }
+function onPointerDown(e: PointerEvent) {
+    if (e.button !== 0 && e.pointerType === 'mouse') {
+        return
+    }
+    isHolding.value = true
+    activePointerId.value = e.pointerId
+    if (slider.value && typeof slider.value.setPointerCapture === 'function') {
+        try {
+            slider.value.setPointerCapture(e.pointerId)
+        } catch {
         }
     }
-    return props.max
+    updateFromClientX(e.clientX)
 }
 
-function onChange(x) {
-    if (x > props.max) {
-        val.value = getValByStep(props.max)
-    } else {
-        val.value = getValByStep(x < props.min ? props.min : x)
+function onPointerMove(e: PointerEvent) {
+    if (!isHolding.value) {
+        return
     }
-    emit('change', val.value)
+    if (activePointerId.value !== null && e.pointerId !== activePointerId.value) {
+        return
+    }
+    updateFromClientX(e.clientX)
 }
 
-function handleMouseUp(e) {
+function onPointerUp(e: PointerEvent) {
+    if (activePointerId.value !== null && e.pointerId !== activePointerId.value) {
+        return
+    }
     isHolding.value = false
-    document.removeEventListener('mousemove', handleMouseMove)
-    document.removeEventListener('mouseup', handleMouseUp)
-    e.preventDefault()
-}
-
-function handleMouseMove(e) {
-    if (isHolding.value) {
-        const x = oldVal.value + (e.clientX - oldMouseX.value) / widthRatio.value
-        onChange(x)
-    }
-    e.preventDefault()
-}
-
-function handleMouseDown(e) {
-    isHolding.value = true
-    handleClick(e)
-    oldMouseX.value = e.clientX
-    oldVal.value = val.value
-    widthRatio.value = getWidthRatio()
-    document.addEventListener('mousemove', handleMouseMove)
-    document.addEventListener('mouseup', handleMouseUp)
-    e.preventDefault()
+    activePointerId.value = null
 }
 </script>
 
@@ -103,14 +104,19 @@ div {
 
 .slider {
     position: relative;
-    width: 200px;
-    height: 20px;
+    width: min(190px, 46vw);
+    min-width: 110px;
+    height: 34px;
     cursor: pointer;
+    touch-action: none;
+    user-select: none;
+    align-items: center;
 
     >.track {
         position: absolute;
         left: 0;
-        height: 2px;
+        height: 4px;
+        border-radius: 999px;
         width: 100%;
         top: 50%;
         transform: translateY(-50%);
@@ -120,7 +126,8 @@ div {
     >.fill {
         position: absolute;
         left: 0;
-        height: 2px;
+        height: 4px;
+        border-radius: 999px;
         width: 20%;
         top: 50%;
         transform: translateY(-50%);
@@ -129,14 +136,20 @@ div {
 
     >.thumb {
         position: absolute;
-        width: 12px;
-        height: 12px;
+        width: 18px;
+        height: 18px;
         top: 50%;
         border-radius: 50%;
         transform: translate(-50%, -50%);
         background: $slider_thumb_color;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
         pointer-events: none;
         transition: width 0.1s ease, height 0.1s ease;
+
+        &.active {
+            width: 22px;
+            height: 22px;
+        }
     }
 }
 </style>

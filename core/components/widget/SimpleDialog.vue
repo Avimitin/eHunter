@@ -1,12 +1,12 @@
 <template>
-    <teleport to="#ehunter-app">
+    <teleport :to="teleportTarget">
         <transition name="slow-opacity-fade" appear>
             <div v-if="active" ref="modal" class="simple-modal">
                 <div class="simple-dialog" @click.stop="" @wheel.stop="">
                     <div class="background" @click="onClickBackground"></div>
                     <article>
                         <h4>{{ title }}</h4>
-                        <p class="markdown" v-if="mdText != undefined" v-html="MdRenderer.render(mdText)"></p>
+                        <div class="markdown" v-if="mdText != undefined" v-html="MdRenderer.render(mdText)"></div>
                         <div class="operation-bar">
                             <flat-button class="operation" v-for="operation in actualOperations" :key="operation.name"
                                 :label="operation.name" :type="operation.btnType" mode="inline"
@@ -23,7 +23,7 @@
 <script setup lang="ts">
 import FlatButton from './FlatButton.vue'
 import MdRenderer from '../../utils/MdRenderer'
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 interface Operation {
     name: string
@@ -45,6 +45,14 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits(['close'])
 
 const modal = ref<HTMLDivElement | null>(null)
+let keydownTimer: number | null = null
+
+const teleportTarget = computed(() => {
+    if (typeof document !== 'undefined' && document.querySelector('.ehunter-app')) {
+        return '.ehunter-app'
+    }
+    return 'body'
+})
 
 const actualOperations = computed((): Operation[] => {
     if (props.operations != undefined && props.operations.length > 0) {
@@ -84,14 +92,28 @@ function enter(e) {
 }
 
 watch(() => props.active, newVal => {
-    if (newVal) {
-        setTimeout(() => {
-            document.addEventListener('keydown', enter);
-        }, 200);
-    } else {
-        document.removeEventListener('keydown', enter);
-
+    if (keydownTimer !== null) {
+        window.clearTimeout(keydownTimer)
+        keydownTimer = null
     }
+    if (newVal) {
+        keydownTimer = window.setTimeout(() => {
+            keydownTimer = null
+            if (props.active) {
+                document.addEventListener('keydown', enter)
+            }
+        }, 200)
+    } else {
+        document.removeEventListener('keydown', enter)
+    }
+}, { immediate: true })
+
+onBeforeUnmount(() => {
+    if (keydownTimer !== null) {
+        window.clearTimeout(keydownTimer)
+        keydownTimer = null
+    }
+    document.removeEventListener('keydown', enter)
 })
 </script>
 
@@ -131,38 +153,54 @@ div {
         flex-direction: column;
         position: absolute;
         background: white;
-        border-radius: 3px;
-        min-width: 430px;
+        border-radius: 16px;
+        width: min(520px, calc(100vw - 28px));
+        min-width: 0;
         min-height: 110px;
-        max-width: 50%;
-        max-height: 88%;
+        max-width: calc(100vw - 28px);
+        max-height: min(84dvh, 680px);
         left: 50%;
         top: 50%;
         transform: translate(-50%, -50%);
-        padding: 19px 22px;
+        padding: 20px;
+        box-sizing: border-box;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.38);
 
         >h4 {
             box-sizing: border-box;
-            font-size: 22px;
+            font-size: 20px;
             text-align: left;
             margin: 2px 0px;
             padding-bottom: 10px;
-            color: #000000;
-            font-weight: lighter;
+            color: #111827;
+            font-weight: 600;
         }
 
-        >p {
-            color: rgba(0, 0, 0, 0.8);
+        >.markdown {
+            display: block;
+            color: rgba(0, 0, 0, 0.82);
             text-align: left;
-            font-size: 16px;
+            font-size: 15px;
             overflow: auto;
             flex: 1;
+            min-height: 0;
         }
 
         >.operation-bar {
+            display: flex;
             flex-direction: row-reverse;
-            margin-top: 10px;
+            align-items: center;
+            gap: 8px;
+            margin-top: 14px;
             flex-shrink: 0;
+
+            :deep(.flat-button > a) {
+                min-height: 36px;
+                padding: 0 12px;
+                display: flex;
+                flex-direction: row;
+                align-items: center;
+            }
         }
     }
 }
@@ -170,8 +208,6 @@ div {
 @media only screen and (max-width: 767px) {
     .simple-dialog {
         >article {
-            min-width: 280px;
-            max-width: 90%;
             padding: 16px 18px;
 
             >h4 {
@@ -179,7 +215,7 @@ div {
                 padding-bottom: 8px;
             }
 
-            >p {
+            >.markdown {
                 font-size: 14px;
             }
         }

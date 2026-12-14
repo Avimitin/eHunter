@@ -25,22 +25,49 @@ function getEhunterElem() : HTMLDivElement|null {
 }
 
 let resizeTimeoutId: number = 0
+let viewportResizeObserver: ResizeObserver | null = null
+let viewportUpdaterInited = false
 function updateViewportSize() {
-    let elem = getEhunterElem()
-    if (elem) {
-        storeAction.setViewportWidth(elem.offsetWidth)
-        storeAction.setViewportHeight(elem.offsetHeight)
+    const elem = getEhunterElem()
+    let width = elem && elem.clientWidth > 0 ? elem.clientWidth : window.innerWidth
+    let height = elem && elem.clientHeight > 0 ? elem.clientHeight : window.innerHeight
+    const vv = window.visualViewport
+    if (vv && vv.scale === 1) {
+        if (vv.width > 0 && vv.width < width) {
+            width = Math.round(vv.width)
+        }
+        if (vv.height > 0 && vv.height < height) {
+            height = Math.round(vv.height)
+        }
     }
+    storeAction.setViewportWidth(width)
+    storeAction.setViewportHeight(height)
 }
 
 export function initViewportSizeUpdater() {
     updateViewportSize()
-    window.addEventListener('resize', () => {
+    if (viewportUpdaterInited) {
+        return
+    }
+    viewportUpdaterInited = true
+    const scheduleUpdate = () => {
         window.clearTimeout(resizeTimeoutId)
         resizeTimeoutId = window.setTimeout(() => {
             updateViewportSize()
         }, 50)
-    });
+    }
+    const elem = getEhunterElem()
+    if (elem && typeof ResizeObserver !== 'undefined') {
+        viewportResizeObserver = new ResizeObserver(() => {
+            updateViewportSize()
+        })
+        viewportResizeObserver.observe(elem)
+    }
+    window.addEventListener('resize', scheduleUpdate)
+    window.addEventListener('orientationchange', scheduleUpdate)
+    if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', scheduleUpdate)
+    }
 }
 
 function handleKeyboardEvent(e: any) {
@@ -57,6 +84,31 @@ function handleKeyboardEvent(e: any) {
         }
     }
 
+    if (rawKey === 'Escape') {
+        if (store.isFactoryResetDialogVisible) {
+            storeAction.hideFactoryResetDialog()
+            return
+        }
+        if (store.showDownloadConfirmDialog) {
+            storeAction.closeDownloadConfirmDialog()
+            return
+        }
+        if (store.showInstructionDialog) {
+            if (!store.instructionDialogCompulsive) {
+                storeAction.closeInstructionDialog()
+            }
+            return
+        }
+        if (store.showThumbExpandDialog) {
+            storeAction.closeThumbExpandDialog()
+            return
+        }
+        if (store.showMoreSettingsDialog) {
+            storeAction.closeMoreSettingsDialog()
+            return
+        }
+    }
+
     const key = rawKey.length === 1 ? rawKey.toLowerCase() : rawKey
     const shortcutMap = buildShortcutLookup()
     const actionList = shortcutMap[key]
@@ -64,7 +116,22 @@ function handleKeyboardEvent(e: any) {
         return
     }
 
+    const hasModalOpen =
+        store.isFactoryResetDialogVisible ||
+        store.showDownloadConfirmDialog ||
+        store.showInstructionDialog ||
+        store.showThumbExpandDialog ||
+        store.showMoreSettingsDialog
+
     for (const action of actionList) {
+        if (hasModalOpen) {
+            if (action === 'toggleMoreSettings' && store.showMoreSettingsDialog) {
+                storeAction.closeMoreSettingsDialog()
+            } else if (action === 'toggleQuickPreview' && store.showThumbExpandDialog) {
+                storeAction.closeThumbExpandDialog()
+            }
+            continue
+        }
         switch (action) {
         case 'goPrev':
             if (store.readingMode == 0) {
@@ -76,7 +143,7 @@ function handleKeyboardEvent(e: any) {
         case 'goNext':
             if (store.readingMode == 0) {
                 storeAction.setCurViewIndex(store.curViewIndex + 1, keyboardUpdater)
-            } else if (store.readingMode == 1 && store.curViewIndex + store.pagesPerScreen < store.pageCount) {
+            } else if (store.readingMode == 1 && store.curViewIndex < store.pageCount - 1) {
                 storeAction.setCurViewIndex(store.curViewIndex + store.pagesPerScreen, keyboardUpdater)
             }
             break
@@ -193,7 +260,7 @@ export function handleWheelFlipEvent(e: any) {
     if ((wheelDelta > 0 && !store.IsReverseBookWheeFliplDirection) || wheelDelta < 0 && store.IsReverseBookWheeFliplDirection) {
         isToNext = true
     }
-    if (isToNext && store.curViewIndex + store.pagesPerScreen < store.pageCount) {
+    if (isToNext && store.curViewIndex < store.pageCount - 1) {
         storeAction.setCurViewIndex(store.curViewIndex + store.pagesPerScreen, 'wheel')
     }
     if (!isToNext) {
@@ -217,6 +284,7 @@ export function checkInstructions() {
             storeAction.setLang('en')
         }
         storeAction.markWelcomeInstructionShown()
+        storeAction.markVersionNoticeSeen(pkgJson.version)
         openWelcomeInstructionDialog(true)
         return
     }

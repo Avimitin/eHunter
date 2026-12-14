@@ -1,21 +1,27 @@
 <template>
     <div class="album-scroll-view">
         <div class="preload">
-            <div class="preload-item" v-for="i of computedVolPreloadPageIndexList">
+            <div class="preload-item" v-for="i of computedVolPreloadPageIndexList" :key="`preload-${i}`">
                 <PageView :active="true" :index="i" />
             </div>
         </div>
         <!-- scroll view -->
-        <awesome-scroll-view ref="scrollView" class="scroll-view" v-if="store.imgPageInfos && store.imgPageInfos.length > 0"
-            :on-scroll-stopped="onScrollStopped" @topIn="storeAction.setTopBar(true)" :listen-scroll="true"
-            @topLeave="storeAction.setTopBar(false)">
+        <awesome-scroll-view
+            ref="scrollView"
+            class="scroll-view"
+            v-if="store.imgPageInfos && store.imgPageInfos.length > 0"
+            :on-scroll="onScrollLive"
+            :on-scroll-stopped="onScrollStopped"
+            @topIn="handleTopIn"
+            :listen-scroll="true"
+            @topLeave="handleTopLeave">
             <h1>{{ store.albumTitle }}</h1>
             <Pagination v-if="computedVolumeSum > 1" class="top-pagination" :cur-index="computedCurVolNo - 1"
                 :page-sum="computedVolumeSum" @change="selectVol" />
             <div class="page-container" ref="pageContainers" v-for="i of computedVolPageIndexList"
                 :key="i"
                 :style="{ 'width': `${store.widthScale}%`, 'padding-bottom': `${store.widthScale * storeAction.getImgPageHeightOfWidth(i)}%`, 'margin': `${store.scrollPageMargin}px auto` }">
-                <PageView :index="i" :active="nearbyIndexList.indexOf(i) > -1"/>
+                <PageView :index="i" :active="nearbyIndexList.indexOf(i) > -1" @click-background="onPageTap" />
             </div>
             <Pagination v-if="computedVolumeSum > 1" class="bottom-pagination" :cur-index="computedCurVolNo - 1"
                 :page-sum="computedVolumeSum" @change="selectVol" />
@@ -27,69 +33,129 @@
 import AwesomeScrollView from './widget/AwesomeScrollView.vue'
 import Pagination from './widget/Pagination.vue'
 import PageView from './PageView.vue'
-import { store, storeAction, computedVolIndex, computedVolFirstIndex, computedVolPageIndexList, computedVolumeSum, computedCurVolNo, computedVolPreloadPageIndexList } from '../store/app'
-import { ref, computed, watch, inject, onMounted, nextTick, onUnmounted } from 'vue'
+import {
+    store,
+    storeAction,
+    computedVolIndex,
+    computedVolFirstIndex,
+    computedVolPageIndexList,
+    computedVolumeSum,
+    computedCurVolNo,
+    computedVolPreloadPageIndexList,
+    computedIsMobileViewport,
+} from '../store/app'
+import { ref, computed, watch, onMounted, nextTick, onUnmounted } from 'vue'
 
 const updater = 'album_scroll_view'
-const animationTime = 800
+const animationTime = 600
 const scrollPosition = ref(0)
 const scrollView: any = ref(null)
-const pageContainers: any = ref(null)
+const pageContainers = ref<HTMLElement[] | null>(null)
+let programmaticScrollUntil = 0
+let mountScrollTimer: number | null = null
+
+function handleTopIn() {
+    if (!computedIsMobileViewport.value) {
+        storeAction.setTopBar(true)
+    }
+}
+
+function handleTopLeave() {
+    if (!computedIsMobileViewport.value) {
+        storeAction.setTopBar(false)
+    }
+}
+
+function onPageTap() {
+    if (computedIsMobileViewport.value) {
+        storeAction.toggleShowTopBar()
+    }
+}
+
+function onScrollLive(position: number) {
+    if (performance.now() < programmaticScrollUntil) {
+        return
+    }
+    scrollPosition.value = position
+}
 
 function onScrollStopped(position: number) {
+    if (performance.now() < programmaticScrollUntil) {
+        return
+    }
     scrollPosition.value = position
 }
 
 // watch scrollPosition to calculate curIndex
 watch(scrollPosition, () => {
-    if (!pageContainers.value) {
+    if (!pageContainers.value || pageContainers.value.length === 0) {
         return
     }
-    // sort again, because if changing volume size, it may be out-of-order
-    let cons = pageContainers.value.sort((a, b) => a.offsetTop - b.offsetTop)
-    let index
-    if (cons) {
-        if (scrollPosition.value !== 0) {
-            // avoiding that in the top, page 1 and page 2 show at the same time, the index is 1
-            const _cons = cons.concat().reverse()
-            let result = cons.indexOf(
-                _cons.find(item => item.offsetTop <= scrollPosition.value + window.innerHeight)
-            );
-            const volIndex = result === -1 ? pageContainers.value.length - 1 : result
-            index = volIndex + computedVolFirstIndex.value
-        } else {
-            index = computedVolFirstIndex.value
+    const cons = [...pageContainers.value].sort((a, b) => a.offsetTop - b.offsetTop)
+    const metrics = scrollView.value?.getClientSize?.() || { height: window.innerHeight, scrollHeight: 0 }
+    const clientHeight = metrics.height || window.innerHeight
+    const scrollHeight = metrics.scrollHeight || 0
+
+    let volIndex = 0
+    if (scrollPosition.value <= 16) {
+        volIndex = 0
+    } else if (scrollHeight > 0 && scrollPosition.value + clientHeight >= scrollHeight - 16) {
+        volIndex = cons.length - 1
+    } else {
+        const readingLine = scrollPosition.value + clientHeight * 0.45
+        let foundIndex = 0
+        for (let i = 0; i < cons.length; i++) {
+            if (cons[i].offsetTop <= readingLine) {
+                foundIndex = i
+            } else {
+                break
+            }
         }
-        if (index !== store.curViewIndex) {
-            storeAction.setCurViewIndex(index, updater)
-        }
+        volIndex = foundIndex
+    }
+
+    const index = volIndex + computedVolFirstIndex.value
+    if (index !== store.curViewIndex) {
+        storeAction.setCurViewIndex(index, updater)
     }
 })
 
 async function scrollToCurIndex() {
     await nextTick()
-    if (!pageContainers.value) {
+    if (!pageContainers.value || !scrollView.value) {
         return
     }
+    const duration = computedIsMobileViewport.value ? 320 : animationTime
+    programmaticScrollUntil = performance.now() + duration + 120
     if (computedVolIndex.value == 0) {
-        scrollView.value!.scrollTo(0, animationTime)
+        scrollView.value.scrollTo(0, duration)
         return
     }
-    const target = pageContainers.value[computedVolIndex.value]
+    const cons = [...pageContainers.value].sort((a, b) => a.offsetTop - b.offsetTop)
+    const target = cons[computedVolIndex.value]
     if (!target) {
-        scrollView.value.scrollTo(0, animationTime)
+        scrollView.value.scrollTo(0, duration)
         return
     }
+    const topOffset = computedIsMobileViewport.value ? 16 : 100
     scrollView.value.scrollTo(
-        target.offsetTop - 100,
-        animationTime
+        Math.max(0, target.offsetTop - topOffset),
+        duration
     )
 }
 
 onMounted(() => {
-    setTimeout(() => {
+    mountScrollTimer = window.setTimeout(() => {
+        mountScrollTimer = null
         scrollToCurIndex()
     }, 200)
+})
+
+onUnmounted(() => {
+    if (mountScrollTimer !== null) {
+        window.clearTimeout(mountScrollTimer)
+        mountScrollTimer = null
+    }
 })
 
 // return a indexes array. the index is index of page, determining the show of pages.
@@ -109,7 +175,7 @@ const nearbyIndexList = computed(() => {
     return result
 })
 
-watch(() => store.curViewIndex, (newVal, oldVal) => {
+watch(() => store.curViewIndex, () => {
     // sync pagination
     if (store.curViewIndexUpdater !== updater) {
         scrollToCurIndex()
@@ -127,6 +193,7 @@ function selectVol(volIndex: number) {
 
 .album-scroll-view {
     position: relative;
+    display: flex;
     flex-direction: column;
     align-items: center;
     height: 100%;
@@ -140,6 +207,7 @@ function selectVol(volIndex: number) {
         height: 144px;
         z-index: -10;
         opacity: 0;
+        pointer-events: none;
         display: flex;
         flex-direction: row;
 
@@ -160,6 +228,7 @@ function selectVol(volIndex: number) {
             font-size: 18px;
             text-align: center;
             margin-top: 60px;
+            word-break: break-word;
         }
 
         >.top-pagination {
@@ -173,9 +242,9 @@ function selectVol(volIndex: number) {
         }
 
         .page-container {
-            transition: all 0.3s ease;
             height: 0;
             position: relative;
+            overflow-anchor: auto;
 
             &:first-of-type {
                 margin-top: 35px;
@@ -183,6 +252,23 @@ function selectVol(volIndex: number) {
 
             &:last-of-type {
                 margin-bottom: 35px;
+            }
+        }
+    }
+}
+
+@media only screen and (max-width: 767px) {
+    .album-scroll-view {
+        >.scroll-view {
+            h1 {
+                font-size: 15px;
+                margin-top: calc(48px + var(--ehunter-safe-top, 0px));
+                padding: 8px 14px;
+                line-height: 1.35;
+            }
+
+            .page-container:first-of-type {
+                margin-top: 16px;
             }
         }
     }

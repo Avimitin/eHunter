@@ -1,4 +1,6 @@
+.markdown,
 p.markdown {
+    display: block;
     font-size: 14px !important;
     line-height: 1.42857143 !important;
     color: #333 !important;
@@ -214,7 +216,9 @@ p.markdown {
     }
 
     img {
-        max-width: 35%;
+        max-width: min(100%, 360px);
+        height: auto;
+        border-radius: 6px;
         vertical-align: middle;
         border: 0;
     }

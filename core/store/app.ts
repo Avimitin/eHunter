@@ -8,6 +8,7 @@ import PlatformService from '../../src/platform/base/service/PlatformService.js'
 import {
     clampThumbSize,
     createDefaultLayoutPreference,
+    isMobileLayoutViewport,
     normalizeDockSlot,
     type DockSlotId,
     type ReaderModeLayoutKey,
@@ -632,12 +633,19 @@ function normalizePageTurnAnimationMode(value: any): PageTurnAnimationMode {
     return defaultPageTurnAnimationMode
 }
 
+function isMobileViewport(): boolean {
+    return isMobileLayoutViewport()
+}
+
 function getSystemPreferredPageTurnAnimationMode(): PageTurnAnimationMode {
     try {
         if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
             return 'none'
         }
     } catch (e) {
+    }
+    if (isMobileViewport()) {
+        return 'slide'
     }
     return defaultPageTurnAnimationMode
 }
@@ -729,7 +737,10 @@ function readPageTurnAnimationMode(): PageTurnAnimationMode {
 function readUnifiedSettingsRaw(): any {
     const gmGetValue = (<any>globalThis).GM_getValue
     if (typeof gmGetValue === 'function') {
-        return gmGetValue(unifiedSettingsPreferenceKey, null)
+        const value = gmGetValue(unifiedSettingsPreferenceKey, null)
+        if (value !== null && value !== undefined) {
+            return value
+        }
     }
     try {
         return PlatformService.storageGet(unifiedSettingsPreferenceKey, null)
@@ -866,6 +877,13 @@ function persistUnifiedSettingsState() {
 function applyUnifiedSettingsPreference() {
     const preference = parseUnifiedSettingsPreference(readUnifiedSettingsRaw())
     if (!preference) {
+        const defaults = getResponsiveDefaults()
+        store.showThumbView = defaults.showThumbView
+        store.showBookThumbView = defaults.showBookThumbView
+        store.pagesPerScreen = defaults.pagesPerScreen
+        store.showBookPagination = defaults.showBookPagination
+        store.widthScale = defaults.widthScale
+        store.scrollPageMargin = defaults.scrollPageMargin
         store.quickSettingSelected = [...defaultQuickSettingSelected]
         store.quickSettingOrder = [...defaultQuickSettingOrder]
         return
@@ -910,7 +928,9 @@ function applyUnifiedSettingsPreference() {
         }
     }
 
-    store.pageTurnAnimationMode = normalizePageTurnAnimationMode(setting.pageTurnAnimationMode)
+    if (setting.pageTurnAnimationMode === 'realistic' || setting.pageTurnAnimationMode === 'slide' || setting.pageTurnAnimationMode === 'none') {
+        store.pageTurnAnimationMode = setting.pageTurnAnimationMode
+    }
     if (typeof setting.lang === 'string' && ['cn', 'en', 'jp'].includes(setting.lang)) {
         lang.value = setting.lang
     }
@@ -998,13 +1018,14 @@ export const computedVisibleQuickSettingIds = computed(() => {
 
 // Helper function to get responsive default values based on viewport width
 function getResponsiveDefaults() {
-    const width = typeof window !== 'undefined' ? window.innerWidth : 1024
-    const isMobile = width < 767
+    const isMobile = isMobileViewport()
     return {
         showThumbView: !isMobile,
         showBookThumbView: !isMobile,
         pagesPerScreen: isMobile ? 1 : 2,
         showBookPagination: !isMobile,
+        widthScale: isMobile ? 100 : 80,
+        scrollPageMargin: isMobile ? 14 : 70,
     }
 }
 
@@ -1033,7 +1054,7 @@ export const store = reactive({
     activeSettingsCategory: <SettingsCategory['id']>'general',
     topBarHeight: 40, // px, for calc
     readingMode: 0, // 0: scroll, 1: book
-    widthScale: 80, // percent, the scale of img
+    widthScale: responsiveDefaults.widthScale, // percent, the scale of img
     loadNum: 3, // the sum of pages per loading
     downloadChunkSize: 200,
     volumeSize: 100, // default 10, the page quantity per volume
@@ -1047,7 +1068,7 @@ export const store = reactive({
     showBookThumbView: responsiveDefaults.showBookThumbView,
     IsReverseBookWheeFliplDirection: false,
     wheelSensitivity: 100,
-    scrollPageMargin: 70,
+    scrollPageMargin: responsiveDefaults.scrollPageMargin,
     autoRetryByOtherSource: true,
     magnifierZoom: 3,
     magnifierAreaSize: 80,
@@ -1135,25 +1156,43 @@ export const computedVolPreloadPageIndexList = computed(() => {
     return result
 })
 
+export const computedIsMobileViewport = computed(() => {
+    return store.viewportWidth > 0 && store.viewportWidth < 768
+})
+
+export const computedEffectiveThumbWidth = computed(() => {
+    if (store.viewportWidth > 0) {
+        return Math.min(store.thumbViewWidth, Math.max(72, Math.floor(store.viewportWidth * 0.38)))
+    }
+    return store.thumbViewWidth
+})
+
+export const computedEffectiveThumbHeight = computed(() => {
+    if (store.viewportHeight > 0) {
+        return Math.min(store.thumbViewHeight, Math.max(96, Math.floor(store.viewportHeight * 0.34)))
+    }
+    return store.thumbViewHeight
+})
+
 // the viewport width of AlbumBookView or AlbumScrollView, for calculating the page size of book view
 export const computedAlbumViewportWidth = computed(() => {
     const showThumb = (store.readingMode == 0 && store.showThumbView) || (store.readingMode == 1 && store.showBookThumbView)
     if (showThumb && store.thumbDockSlot !== 'bottom') {
-        return store.viewportWidth - store.thumbViewWidth
+        return Math.max(1, store.viewportWidth - computedEffectiveThumbWidth.value)
     }
-    return store.viewportWidth
+    return Math.max(1, store.viewportWidth)
 })
 
 export const computedAlbumViewportHeight = computed(() => {
     const showThumb = (store.readingMode == 0 && store.showThumbView) || (store.readingMode == 1 && store.showBookThumbView)
     let height = store.viewportHeight
-    if (store.showTopBar) {
+    if (store.showTopBar && !computedIsMobileViewport.value) {
         height -= store.topBarHeight
     }
     if (showThumb && store.thumbDockSlot === 'bottom') {
-        height -= store.thumbViewHeight
+        height -= computedEffectiveThumbHeight.value
     }
-    return height
+    return Math.max(1, height)
 })
 
 export const computedAlbumViewportRatio = computed(() => {
@@ -1501,7 +1540,39 @@ export const storeAction = {
         try {
             store.factoryResetStatus = 'running'
             store.factoryResetErrorMessage = ''
-            localStorage.clear()
+            const gmDeleteValue = (<any>globalThis).GM_deleteValue
+            const gmSetValue = (<any>globalThis).GM_setValue
+            const gmKeys = [
+                unifiedSettingsPreferenceKey,
+                pageTurnAnimationPreferenceKey,
+                'ehunter:reader:prefs:mode-layout',
+                'ehunter:reader:open',
+            ]
+            for (const key of gmKeys) {
+                if (typeof gmDeleteValue === 'function') {
+                    gmDeleteValue(key)
+                } else if (typeof gmSetValue === 'function') {
+                    gmSetValue(key, null)
+                }
+            }
+            const keysToRemove: string[] = []
+            for (let i = 0; i < localStorage.length; i++) {
+                const key = localStorage.key(i)
+                if (!key) {
+                    continue
+                }
+                if (
+                    key.startsWith('ehunter') ||
+                    key.startsWith('EHUNTER') ||
+                    key.startsWith('cache_') ||
+                    key.includes('ehunter')
+                ) {
+                    keysToRemove.push(key)
+                }
+            }
+            for (const key of keysToRemove) {
+                localStorage.removeItem(key)
+            }
             window.location.reload()
         } catch (e) {
             store.factoryResetStatus = 'failed'
@@ -1554,9 +1625,9 @@ export const storeAction = {
                 case 'none':
                     return 0
                 case 'slide':
-                    return 220
-                default:
                     return 280
+                default:
+                    return 360
             }
         }
 

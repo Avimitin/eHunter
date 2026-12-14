@@ -1,11 +1,10 @@
 <template>
   <popover class="PopSlider" :active="active" :custom-style="{ maxWidth: 'min(92vw, 360px)' }" @close="emit('close')">
     <div class="content" @keydown="stopArrowEvent">
-      <input ref="inputElem" class="value" type="number" @keydown="watchKeyboard" v-model="value">
+      <input ref="inputElem" class="value" type="number" @keydown="watchKeyboard" v-model.number="value">
       <slider class="slider" :min="min" :max="max" :step="step" :init="init" @change="emitChange"></slider>
       <flat-button class="button" :label="i18n.confirm" type="positive" @click="handleClick"></flat-button>
     </div>
-    <SimpleDialog :title="i18n.tips" :active="showErrDialog" :md-text="errText" @close="() => showErrDialog = false" />
   </popover>
 </template>
 
@@ -13,9 +12,8 @@
 import Popover from './Popover.vue'
 import Slider from './Slider.vue'
 import FlatButton from './FlatButton.vue'
-import SimpleDialog from './SimpleDialog.vue'
 import { i18n } from '../../store/i18n'
-import { ref, watch, computed } from 'vue'
+import { ref, watch } from 'vue'
 
 const props = withDefaults(defineProps<{
   active: boolean
@@ -33,44 +31,45 @@ const emit = defineEmits(['close', 'change'])
 
 const value = ref(props.init)
 const inputElem = ref<HTMLInputElement | null>(null)
-const showErrDialog = ref(false)
-const errText = computed(() => {
-  return i18n.value.numberInputTip.replace('{{min}}', props.min).replace('{{max}}', props.max)
-})
 
 watch(() => props.init, (newVal) => {
   value.value = newVal
 })
+
+function clampValue(raw: any): number {
+  const num = Number(raw)
+  if (!Number.isFinite(num)) {
+    return props.init
+  }
+  const normalized = props.isFloat ? num : Math.round(num)
+  return Math.min(props.max, Math.max(props.min, normalized))
+}
 
 function handleClick() {
   handleInput()
   emit('close')
 }
 
-function emitChange(val) {
+function emitChange(val: number) {
+  value.value = val
   emit('change', val)
 }
 
 function handleInput() {
-  inputElem.value!.blur()
-  if (!props.isFloat) {
-    value.value = Math.floor(value.value)
-  }
-  if (value.value < props.min || value.value > props.max) {
-    value.value = props.init
-    showErrDialog.value = true
-  } else {
-    emitChange(value.value)
-  }
+  inputElem.value?.blur()
+  const clamped = clampValue(value.value)
+  value.value = clamped
+  emitChange(clamped)
 }
 
-function watchKeyboard(e) {
+function watchKeyboard(e: KeyboardEvent) {
   if (e.key === 'Enter') {
     handleInput()
+    emit('close')
   }
 }
 
-function stopArrowEvent(e) {
+function stopArrowEvent(e: KeyboardEvent) {
   if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
     e.stopPropagation()
   }
@@ -80,15 +79,12 @@ function stopArrowEvent(e) {
 <style lang="scss" scoped>
 input::-webkit-outer-spin-button,
 input::-webkit-inner-spin-button {
-  /* display: none; <- Crashes Chrome on hover */
   -webkit-appearance: none;
   margin: 0;
-  /* <-- Apparently some margin are still there even though it's hidden */
 }
 
 input[type=number] {
   -moz-appearance: textfield;
-  /* Firefox */
 }
 
 div {
@@ -97,25 +93,35 @@ div {
 
 .PopSlider {
   >.content {
-    padding: 7px 10px 7px 15px;
+    display: flex;
+    flex-direction: row;
+    padding: 8px 12px;
     align-items: center;
+    gap: 8px;
 
     >.button {
-      margin-left: 8px;
+      margin-left: 4px;
+      flex-shrink: 0;
     }
 
     >.value {
-      background: transparent;
-      border: none;
-      width: 30px;
-      color: #2ecc70;
-      margin-right: 7px;
+      width: 54px;
+      height: 30px;
+      box-sizing: border-box;
+      border: 1px solid rgba(46, 204, 113, 0.45);
+      border-radius: 6px;
+      background: #f4fff7;
+      color: #1f7a44;
       font-size: 13px;
+      font-weight: 600;
       text-align: center;
+      padding: 0 4px;
+      flex-shrink: 0;
 
       &:focus {
-        outline-width: 0;
-        color: #222222;
+        outline: none;
+        border-color: #2ecc71;
+        color: #111111;
       }
     }
   }

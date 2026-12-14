@@ -808,5 +808,30 @@ export default <any>{
       cn: '设置放大区域尺寸（20px-300px）',
       en: 'Set focus area size (20px-300px)',
       jp: 'フォーカス領域サイズを設定 (20px-300px)'
+    },
+    moveUp: {
+      cn: '上移',
+      en: 'Move up',
+      jp: '上へ'
+    },
+    moveDown: {
+      cn: '下移',
+      en: 'Move down',
+      jp: '下へ'
+    },
+    hideItem: {
+      cn: '隐藏',
+      en: 'Hide',
+      jp: '非表示にする'
+    },
+    enableItem: {
+      cn: '启用',
+      en: 'Enable',
+      jp: '有効にする'
+    },
+    resetZoom: {
+      cn: '重置缩放',
+      en: 'Reset zoom',
+      jp: 'ズームリセット'
     }
 }

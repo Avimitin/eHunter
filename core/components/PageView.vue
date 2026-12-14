@@ -3,11 +3,12 @@
     ref="pageViewRef"
     class="page-view"
     @click="onClickBg"
+    @contextmenu.prevent="onContextMenu"
     @mousemove="onMouseMove"
     @mouseleave="onMouseLeave"
-    @touchstart="onTouchStart"
+    @touchstart="handleTouchStart"
     @touchmove="onTouchMove"
-    @touchend="onTouchEnd"
+    @touchend="handleTouchEnd"
     @touchcancel="onTouchCancel">
     <div class="layer preview-layer">
         <ThumbView class="preview-thumb" :thumb-info="store.thumbInfos[index]" />
@@ -53,7 +54,7 @@
             class="album-item"
             v-if="active && imgPageInfo && imgPageInfo.src"
             :src="imgPageInfo.src"
-            @load="loaded()"
+            @load="loaded(imgRef)"
             @error="failLoad($event)">
     </div>
 
@@ -76,6 +77,21 @@
                         @click="loadOriginalFromMenu">
                         <span>{{ i18n.originImg }}</span>
                         <small v-if="!loadOriginalEnabled">{{ loadOriginalDisabledReason }}</small>
+                    </button>
+
+                    <button
+                        type="button"
+                        class="item"
+                        @click="refreshFromMenu">
+                        <span>{{ i18n.refresh }}</span>
+                    </button>
+
+                    <button
+                        v-if="albumService.isSupportImgChangeSource()"
+                        type="button"
+                        class="item"
+                        @click="changeSourceFromMenu">
+                        <span>{{ i18n.refreshByOtherSource }}</span>
                     </button>
 
                     <button
@@ -199,7 +215,7 @@ const showOddEvenAction = computed(() => isBookMode.value)
 const magnifierZoom = computed(() => Math.max(2, Math.min(5, Math.round(store.magnifierZoom || 3))))
 const magnifierAreaSize = computed(() => Math.max(20, Math.min(300, Math.round(store.magnifierAreaSize || 80))))
 
-const loadOriginalEnabled = computed(() => albumService.isSupportImgChangeSource())
+const loadOriginalEnabled = computed(() => albumService.isSupportOriginImg())
 const loadOriginalDisabledReason = computed(() => i18n.value.notSupportedInCurrentPlatform || i18n.value.disabled)
 
 const {
@@ -258,15 +274,38 @@ const {
     warmMagnifierSource,
 })
 
+let lastTouchAt = 0
+
+function handleTouchStart(e: TouchEvent) {
+    lastTouchAt = performance.now()
+    onTouchStart(e)
+}
+
+function handleTouchEnd(e: TouchEvent) {
+    lastTouchAt = performance.now()
+    onTouchEnd(e)
+}
+
+function isTouchSourceEvent(e: MouseEvent): boolean {
+    if (!isDesktopPointer.value) {
+        return true
+    }
+    if ((e as PointerEvent).pointerType === 'touch') {
+        return true
+    }
+    return performance.now() - lastTouchAt < 500
+}
+
 const {
     onTouchStart,
     onTouchMove,
     onTouchEnd,
     onTouchCancel,
+    isRecentLongPress,
 } = useTouchLongPress({
     touchLongPressMs,
     touchMoveTolerance,
-    shouldHandle: () => !isBookMode.value && !isDesktopPointer.value,
+    shouldHandle: () => true,
     onLongPress: (x, y) => openMenuAt(x, y),
 })
 
@@ -298,8 +337,10 @@ function clamp(val: number, min: number, max: number) {
     return Math.max(min, Math.min(max, val))
 }
 
-function isInBookCenterRegion(clientY: number) {
-    return clientY >= store.viewportHeight * 0.3 && clientY <= store.viewportHeight * 0.7
+function isInBookCenterRegion(clientX: number, clientY: number) {
+    const nx = store.viewportWidth > 0 ? clientX / store.viewportWidth : 0.5
+    const ny = store.viewportHeight > 0 ? clientY / store.viewportHeight : 0.5
+    return nx >= 0.28 && nx <= 0.72 && ny >= 0.24 && ny <= 0.76
 }
 
 function toggleMagnifierFromMenu() {
@@ -348,13 +389,33 @@ function loadOriginalFromMenu() {
     closeMenu()
 }
 
+function refreshFromMenu() {
+    void getNewImgSrc(ImgSrcMode.Default)
+    closeMenu()
+}
+
+function changeSourceFromMenu() {
+    void getNewImgSrc(ImgSrcMode.ChangeSource)
+    closeMenu()
+}
+
+function onContextMenu(e: MouseEvent) {
+    openMenuAt(e.clientX, e.clientY)
+}
+
 function onClickBg(e: MouseEvent) {
+    if (isRecentLongPress()) {
+        e.stopPropagation()
+        return
+    }
     if (menuOpen.value) {
+        e.stopPropagation()
         closeMenu()
         return
     }
+    const isTouch = isTouchSourceEvent(e)
     if (isBookMode.value) {
-        if (isInBookCenterRegion(e.clientY)) {
+        if (!isTouch && isInBookCenterRegion(e.clientX, e.clientY)) {
             e.stopPropagation()
             openMenuAt(e.clientX, e.clientY)
             return
@@ -363,7 +424,7 @@ function onClickBg(e: MouseEvent) {
         return
     }
 
-    if (isDesktopPointer.value) {
+    if (!isTouch) {
         e.stopPropagation()
         openMenuAt(e.clientX, e.clientY)
         return
@@ -424,31 +485,46 @@ span {
 
     > .loading-layer {
         box-shadow: inset 0px 0px 0px 5px $page_view_border_color;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        padding: 12px;
+        box-sizing: border-box;
+
         > .index {
-            position: absolute;
             color: $page_view_index_color;
             font-weight: bolder;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            font-size: 80px;
+            font-size: clamp(32px, 11vw, 76px);
+            line-height: 1;
             margin: 0;
         }
         > .loading-info-panel {
-            position: absolute;
-            top: calc(50% + 80px);
-            left: 50%;
-            transform: translate(-50%, -50%);
             color: $page_view_info_color;
             font-size: 14px;
             z-index: 1;
+            max-width: 92%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+
             .loading-info {
-                padding: 20px;
+                padding: 10px 14px;
+                border-radius: 10px;
+                background: rgba(0, 0, 0, 0.55);
                 display: flex;
                 align-items: center;
                 flex-direction: column;
+                gap: 8px;
+                text-align: center;
+
                 > .operation {
-                    margin-top: 2px;
+                    display: flex;
+                    flex-direction: row;
+                    flex-wrap: wrap;
+                    justify-content: center;
+                    gap: 8px;
                     > .no-margin {
                         margin-left: 0;
                     }
@@ -459,9 +535,10 @@ span {
 
     > .img-layer {
         > .album-item {
-            width: inherit;
-            min-width: inherit;
-            height: inherit;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            display: block;
         }
     }
 }

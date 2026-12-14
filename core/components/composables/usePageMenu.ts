@@ -36,7 +36,10 @@ export function usePageMenu(options: UsePageMenuOptions) {
         menuAnchorY.value = clamp(clientY - rect.top, 8, Math.max(8, rect.height - 8))
     }
 
+    let openedAt = 0
+
     function openMenuAt(clientX: number, clientY: number) {
+        openedAt = performance.now()
         document.dispatchEvent(new CustomEvent('ehunter:page-menu-open', {
             detail: { owner: menuOwnerId },
         }))
@@ -58,6 +61,9 @@ export function usePageMenu(options: UsePageMenuOptions) {
         if (!menuOpen.value) {
             return
         }
+        if (performance.now() - openedAt < 420) {
+            return
+        }
         const root = pageViewRef.value
         const target = e.target as Node | null
         if (!root || !target) {
@@ -66,6 +72,9 @@ export function usePageMenu(options: UsePageMenuOptions) {
         }
         const menuAnchor = root.querySelector('.menu-anchor')
         if (menuAnchor && menuAnchor.contains(target)) {
+            return
+        }
+        if (target instanceof Element && target.closest('.ehunter-popover')) {
             return
         }
         closeMenu()

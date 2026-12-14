@@ -3,7 +3,7 @@
     <DockWorkspace
         ref="dockWorkspaceRef"
         :thumb-slot="store.thumbDockSlot"
-        :thumb-size-px="store.thumbDockSlot === 'bottom' ? store.thumbViewHeight : store.thumbViewWidth"
+        :thumb-size-px="store.thumbDockSlot === 'bottom' ? computedEffectiveThumbHeight : computedEffectiveThumbWidth"
         :show-thumb="showThumb"
         :long-press-ms="500"
         @request-dock="(slot) => storeAction.setThumbDockSlot(slot)"
@@ -20,11 +20,13 @@
                 <transition name="slow-vertical-fade">
                     <AlbumBookView class="content book-mode" v-if="store.readingMode === 1" />
                 </transition>
+                <MobileReaderBar class="mobile-reader-bar-slot" :visible="computedIsMobileViewport && store.showTopBar" />
             </div>
         </template>
     </DockWorkspace>
-    <div class="status-pannel">
+    <div v-if="!(computedIsMobileViewport && store.showTopBar)" class="status-pannel">
         <button
+            v-if="canUseFullscreen"
             class="full-screen"
             :aria-label="i18n.fullScreen"
             @click="toggleFullscreen"
@@ -42,13 +44,20 @@
 import AlbumScrollView from './AlbumScrollView.vue';
 import ThumbScrollView from './ThumbScrollView.vue';
 import TopBar from './TopBar.vue';
+import MobileReaderBar from './MobileReaderBar.vue';
 import AlbumBookView from './AlbumBookView.vue';
 import ThumbExpandDialog from './dialog/ThumbExpandDialog.vue'
 import InstructionDialog from './dialog/InstructionDialog.vue'
 import DockWorkspace from './layout/DockWorkspace.vue'
 import FullScreenIcon from '../assets/svg/full_screen.svg?component'
 import { i18n } from '../store/i18n'
-import { store, storeAction } from '../store/app'
+import {
+    store,
+    storeAction,
+    computedIsMobileViewport,
+    computedEffectiveThumbWidth,
+    computedEffectiveThumbHeight,
+} from '../store/app'
 import { computed, ref, onMounted, onUnmounted } from 'vue'
 import type { GestureStartPayload } from '../utils/layoutGesture'
 
@@ -59,6 +68,16 @@ type FullscreenTarget = HTMLElement & {
 }
 
 const isFullscreen = ref(false)
+const canUseFullscreen = computed(() => {
+    if (typeof document === 'undefined') {
+        return false
+    }
+    const doc = document as Document & {
+        webkitFullscreenEnabled?: boolean
+        mozFullScreenEnabled?: boolean
+    }
+    return !!(doc.fullscreenEnabled || doc.webkitFullscreenEnabled || doc.mozFullScreenEnabled)
+})
 const dockWorkspaceRef = ref<null | { startDockDrag: (payload: GestureStartPayload) => void }>(null)
 const showThumb = computed(() => {
     if (store.readingMode === 0) {
@@ -201,6 +220,14 @@ div {
             width: 100%;
             height: 100%;
         }
+
+        > .mobile-reader-bar-slot {
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 10005;
+        }
     }
     > .panel {
         display: flex;
@@ -240,22 +267,25 @@ div {
     > .status-pannel {
         z-index: 10000;
         position: absolute;
-        bottom: 0;
-        right: 0;
+        bottom: calc(6px + var(--ehunter-safe-bottom, 0px));
+        right: calc(6px + var(--ehunter-safe-right, 0px));
         display: flex;
         flex-direction: row;
         align-items: center;
-        opacity: 0.5;
-        background-color: black;
-        padding: 3px 5px;
-        gap: 3px;
+        opacity: 0.82;
+        background-color: rgba(0, 0, 0, 0.62);
+        backdrop-filter: blur(4px);
+        border-radius: 999px;
+        padding: 4px 10px;
+        gap: 6px;
         > .progress {
             display: flex;
             flex-direction: row;
             align-items: center;
             font-size: 11px;
-            line-height: 11px;
-            color: white
+            line-height: 12px;
+            font-variant-numeric: tabular-nums;
+            color: white;
         }
         > .full-screen {
             display: flex;

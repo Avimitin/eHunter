@@ -1,9 +1,15 @@
 <template>
-    <teleport to="#ehunter-app">
+    <teleport :to="teleportTarget">
         <transition name="slow-opacity-fade" appear>
             <div v-if="store.showThumbExpandDialog" class="thumb-expand-modal" @click.self="onClose">
                 <section class="panel" @click.stop>
-                    <button class="close-btn" type="button" :aria-label="i18n.cancel" @click="onClose">×</button>
+                    <header class="modal-header">
+                        <h3>
+                            <span>{{ i18n.quickPreview }}</span>
+                            <span class="page-summary">{{ `${store.curViewIndex + 1} / ${store.pageCount}` }}</span>
+                        </h3>
+                        <button class="close-btn" type="button" :aria-label="i18n.cancel" @click="onClose">×</button>
+                    </header>
                     <div ref="gridWrapRef" class="grid-wrap" :class="{ distributed: shouldDistributeItems }">
                         <button
                             v-for="item in segmentItems"
@@ -40,6 +46,13 @@ import {
 import Pagination from '../widget/Pagination.vue'
 import ThumbView from '../ThumbView.vue'
 
+const teleportTarget = computed(() => {
+    if (typeof document !== 'undefined' && document.querySelector('.ehunter-app')) {
+        return '.ehunter-app'
+    }
+    return 'body'
+})
+
 const segmentCount = computed(() => {
     return getThumbExpandSegmentCount(store.pageCount)
 })
@@ -56,8 +69,6 @@ const gridWrapRef = ref<HTMLElement | null>(null)
 const gridColumns = ref(1)
 
 const shouldDistributeItems = computed(() => {
-    // Item count exceeds current row capacity: spread items to both sides.
-    // Otherwise keep left-aligned to avoid sparse layout for small page totals.
     return segmentItems.value.length > Math.max(1, gridColumns.value)
 })
 
@@ -156,8 +167,8 @@ function onSelectPage(pageNumber: number) {
     > .panel {
         position: relative;
         width: min(1200px, 100%);
-        max-height: min(90vh, 900px);
-        min-height: min(80vh, 760px);
+        max-height: min(90dvh, 900px);
+        min-height: min(76dvh, 720px);
         border-radius: 20px;
 
         @include responsive($breakpoint-xxl) {
@@ -175,62 +186,88 @@ function onSelectPage(pageNumber: number) {
         flex-direction: column;
         overflow: hidden;
 
-        > .close-btn {
-            position: absolute;
-            right: 14px;
-            top: 12px;
-            z-index: 2;
-            width: 36px;
-            height: 36px;
-            border-radius: 50%;
-            border: none;
-            color: #4a6fa5;
-            background: rgba(255, 255, 255, 0.9);
-            cursor: pointer;
-            font-size: 20px;
-            line-height: 1;
+        > .modal-header {
             display: flex;
             flex-direction: row;
             align-items: center;
-            justify-content: center;
-            transition: all 0.24s cubic-bezier(0.4, 0, 0.2, 1);
-            box-shadow: 0 2px 8px rgba(26, 45, 78, 0.12);
+            justify-content: space-between;
+            padding: 12px 14px 12px 18px;
+            border-bottom: 1px solid rgba(78, 102, 146, 0.14);
+            background: rgba(255, 255, 255, 0.86);
+            flex-shrink: 0;
 
-            &:hover {
-                background: rgba(235, 243, 255, 1);
-                color: #2d5a9e;
-                transform: scale(1.08);
-                box-shadow: 0 4px 12px rgba(31, 68, 125, 0.18);
+            > h3 {
+                margin: 0;
+                display: flex;
+                flex-direction: row;
+                align-items: center;
+                gap: 10px;
+                font-size: 16px;
+                font-weight: 700;
+                color: #1e304f;
+
+                > .page-summary {
+                    font-size: 12px;
+                    font-weight: 600;
+                    font-variant-numeric: tabular-nums;
+                    color: #2a6042;
+                    background: #e9f9ef;
+                    border: 1px solid #9bd1ae;
+                    border-radius: 999px;
+                    padding: 2px 9px;
+                }
             }
 
-            &:active {
-                transform: scale(0.96);
+            > .close-btn {
+                width: 36px;
+                height: 36px;
+                border-radius: 50%;
+                border: none;
+                color: #4a6fa5;
+                background: rgba(235, 243, 255, 0.85);
+                cursor: pointer;
+                font-size: 20px;
+                line-height: 1;
+                display: flex;
+                flex-direction: row;
+                align-items: center;
+                justify-content: center;
+                transition: all 0.24s cubic-bezier(0.4, 0, 0.2, 1);
+                box-shadow: 0 2px 8px rgba(26, 45, 78, 0.12);
+                flex-shrink: 0;
+
+                &:hover {
+                    background: rgba(224, 236, 255, 1);
+                    color: #2d5a9e;
+                    transform: scale(1.06);
+                }
+
+                &:active {
+                    transform: scale(0.95);
+                }
             }
         }
 
         > .grid-wrap {
             flex: 1;
             min-height: 0;
-            overflow: auto;
-            padding: 48px 16px 12px;
+            overflow-y: auto;
+            overflow-x: hidden;
+            -webkit-overflow-scrolling: touch;
+            padding: 16px;
             display: grid;
-            // 使用 auto-fit 自动适应容器宽度，固定每个 item 的最小和最大宽度
-            grid-template-columns: repeat(auto-fit, minmax(120px, 120px));
+            grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
             gap: 12px;
-            justify-content: start;
+            justify-content: stretch;
             align-content: start;
-            min-height: 640px;
-
-            &.distributed {
-                justify-content: space-between;
-            }
 
             > .thumb-item {
-                height: 206px;
+                height: auto;
+                min-width: 0;
                 border: 1px solid rgba(92, 119, 163, 0.18);
                 border-radius: 12px;
                 background: linear-gradient(135deg, rgba(255, 255, 255, 0.96) 0%, rgba(250, 252, 255, 0.93) 100%);
-                box-shadow: 
+                box-shadow:
                     0 3px 10px rgba(26, 45, 78, 0.05),
                     0 1px 3px rgba(26, 45, 78, 0.07);
                 display: flex;
@@ -240,20 +277,19 @@ function onSelectPage(pageNumber: number) {
                 padding: 8px;
                 gap: 8px;
                 cursor: pointer;
-                transition: all 0.26s cubic-bezier(0.4, 0, 0.2, 1);
+                transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1);
 
                 &:hover {
                     transform: translateY(-2px);
                     border-color: hsl(145, 63%, 49%);
-                    box-shadow: 
+                    box-shadow:
                         0 10px 24px hsla(145, 63%, 49%, 0.15),
                         0 4px 12px hsla(145, 63%, 49%, 0.1);
-                    background: linear-gradient(135deg, rgba(255, 255, 255, 1) 0%, rgba(248, 255, 252, 0.98) 100%);
                 }
 
                 &.active {
                     border-color: hsl(145, 63%, 49%);
-                    box-shadow: 
+                    box-shadow:
                         0 8px 20px hsla(145, 63%, 49%, 0.2),
                         0 0 0 2px hsla(145, 63%, 49%, 0.15);
                     background: linear-gradient(135deg, rgba(240, 255, 248, 0.98) 0%, rgba(235, 252, 245, 0.96) 100%);
@@ -318,9 +354,10 @@ function onSelectPage(pageNumber: number) {
             justify-content: center;
             align-items: center;
             border-top: 1px solid rgba(78, 102, 146, 0.15);
-            padding: 14px 16px 16px;
+            padding: 12px 16px;
             background: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(250, 252, 255, 0.88) 100%);
             backdrop-filter: blur(4px);
+            flex-shrink: 0;
         }
     }
 }
@@ -330,10 +367,10 @@ function onSelectPage(pageNumber: number) {
         padding: 14px;
 
         > .panel {
-            min-height: min(86vh, 840px);
+            min-height: 0;
 
             > .grid-wrap {
-                padding: 44px 14px 12px;
+                padding: 14px;
                 gap: 10px;
             }
         }
@@ -346,19 +383,25 @@ function onSelectPage(pageNumber: number) {
 
         > .panel {
             width: 100%;
-            height: 100%;
+            height: 100dvh;
             max-height: none;
-            min-height: 100%;
+            min-height: 0;
             border-radius: 0;
+            padding-top: var(--ehunter-safe-top, 0px);
+            box-sizing: border-box;
+
+            > .modal-header {
+                padding: 10px calc(12px + var(--ehunter-safe-right, 0px)) 10px calc(14px + var(--ehunter-safe-left, 0px));
+            }
 
             > .grid-wrap {
-                padding: 44px 0 10px;
+                padding: 12px;
                 gap: 10px;
+                grid-template-columns: repeat(3, minmax(0, 1fr));
 
                 > .thumb-item {
-                    height: 196px;
-                    padding: 7px;
-                    gap: 7px;
+                    padding: 6px;
+                    gap: 6px;
 
                     > .page-label {
                         height: 22px;
@@ -366,7 +409,23 @@ function onSelectPage(pageNumber: number) {
                     }
                 }
             }
+
+            > .pager-row {
+                padding: 10px 12px calc(12px + var(--ehunter-safe-bottom, 0px));
+            }
         }
+    }
+}
+
+@media only screen and (min-width: 576px) and (max-width: 767px) {
+    .thumb-expand-modal > .panel > .grid-wrap {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+
+@media only screen and (max-width: 359px) {
+    .thumb-expand-modal > .panel > .grid-wrap {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
 </style>

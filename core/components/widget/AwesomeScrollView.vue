@@ -1,11 +1,13 @@
 <template>
-    <div ref="asv" :class="['awesome-scroll-view', 'scrollbar', `axis-${axis}`, { isHidden: isHidden }]">
+    <div
+        ref="asv"
+        :class="['awesome-scroll-view', 'scrollbar', `axis-${axis}`, { isHidden: isHidden }]"
+        @scroll.passive="onNativeScroll">
         <slot></slot>
     </div>
 </template>
 
 <script setup lang="ts">
-// awesome scroll view for chrome(-webkit)
 import BezierEasing from '../../utils/bezier-easing.js'
 import { ref, onMounted, onUnmounted } from 'vue'
 
@@ -15,6 +17,7 @@ const props = withDefaults(defineProps<{
     color?: string,
     isHidden?: boolean,
     offsetInterval?: number,
+    onScroll?: (pos: number) => void,
     onScrollStopped?: (pos: number) => void,
     listenScroll?: boolean,
     axis?: 'x' | 'y',
@@ -22,6 +25,7 @@ const props = withDefaults(defineProps<{
     color: 'rgba(0,0,0,0.4)',
     isHidden: false,
     offsetInterval: 150,
+    onScroll: undefined,
     onScrollStopped: (pos: number) => { },
     listenScroll: false,
     axis: 'y',
@@ -29,10 +33,11 @@ const props = withDefaults(defineProps<{
 
 const asv = ref<HTMLDivElement | null>(null)
 
-let lastPosition: number
-let isScrollingV2 = false
 let isAtTop = true
 let scrollRAFId = 0
+let throttleRAFId = 0
+let scrollStopTimer = 0
+let latestPosition = 0
 
 function updateTopState(position: number) {
     const nextIsAtTop = position <= 0
@@ -47,41 +52,40 @@ function updateTopState(position: number) {
     emit('topLeave')
 }
 
-function watchPosition() {
-    if (!asv.value) {
+function onNativeScroll() {
+    if (!props.listenScroll || !asv.value) {
         return
     }
     const position = props.axis === 'y' ? asv.value.scrollTop : asv.value.scrollLeft
+    latestPosition = position
     if (props.axis === 'y') {
         updateTopState(position)
     }
-    if (!isScrollingV2 && position === lastPosition) {
-        return
+    if (props.onScroll && !throttleRAFId) {
+        throttleRAFId = window.requestAnimationFrame(() => {
+            throttleRAFId = 0
+            props.onScroll?.(latestPosition)
+        })
     }
-    if (!isScrollingV2 && position !== lastPosition) {
-        lastPosition = position
-        isScrollingV2 = true
-        return
+    if (scrollStopTimer) {
+        window.clearTimeout(scrollStopTimer)
     }
-    if (isScrollingV2 && position !== lastPosition) {
-        lastPosition = position
-        return
-    }
-    isScrollingV2 = false
-    props.onScrollStopped(position)
+    scrollStopTimer = window.setTimeout(() => {
+        scrollStopTimer = 0
+        props.onScrollStopped(latestPosition)
+    }, 120)
 }
 
-let timer: number
 onMounted(() => {
     if (props.listenScroll && asv.value) {
-        lastPosition = props.axis === 'y' ? asv.value.scrollTop : asv.value.scrollLeft
+        const position = props.axis === 'y' ? asv.value.scrollTop : asv.value.scrollLeft
+        latestPosition = position
         if (props.axis === 'y') {
-            isAtTop = lastPosition <= 0
+            isAtTop = position <= 0
             if (isAtTop) {
                 emit('topIn')
             }
         }
-        timer = window.setInterval(watchPosition, 50)
     }
 })
 
@@ -90,8 +94,13 @@ onUnmounted(() => {
         window.cancelAnimationFrame(scrollRAFId)
         scrollRAFId = 0
     }
-    if (timer) {
-        clearInterval(timer)
+    if (throttleRAFId) {
+        window.cancelAnimationFrame(throttleRAFId)
+        throttleRAFId = 0
+    }
+    if (scrollStopTimer) {
+        window.clearTimeout(scrollStopTimer)
+        scrollStopTimer = 0
     }
 })
 
@@ -141,28 +150,37 @@ function scrollTo(offset: number, duration: number, axis: 'y' | 'x' = 'y') {
     })
 }
 
+function getClientSize() {
+    return {
+        width: asv.value?.clientWidth || 0,
+        height: asv.value?.clientHeight || 0,
+        scrollHeight: asv.value?.scrollHeight || 0,
+    }
+}
+
 defineExpose({
-    scrollTo
+    scrollTo,
+    getClientSize,
 })
 </script>
 
 <style lang="scss" scoped>
 .awesome-scroll-view {
     position: relative;
-    overflow-y: overlay;
+    overflow-y: auto;
     overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
     display: flex;
     flex-direction: column;
 
     &.axis-x {
         overflow-y: hidden;
-        overflow-x: overlay;
+        overflow-x: auto;
         flex-direction: row;
     }
 
     &.scrollbar {
-        transition: all 0.3s ease;
-
         &::-webkit-scrollbar {
             width: 8px;
             height: 8px;

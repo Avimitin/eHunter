@@ -4,8 +4,12 @@
         <DropDownIcon class="icon-drop-down clickable no-select" />
         <popover :active="active" :custom-style="{ 'margin-left': '7px', 'margin-top': '4px' }" @close="onClose">
             <div class="options no-select">
-                <div class="item" v-for="(item, index) in list" :key="item.name || item.i18nKey"
-                    @click="onClick(index)">
+                <div
+                    class="item"
+                    :class="{ selected: item.val == curVal }"
+                    v-for="(item, index) in list"
+                    :key="item.name || item.i18nKey"
+                    @click.stop="onClick(index)">
                     <span>{{ item.i18nKey ? i18n[item.i18nKey] : item.name }}</span>
                 </div>
             </div>
@@ -50,7 +54,7 @@ function onClose() {
 }
 
 function onClick(index) {
-    onSelect()
+    active.value = false
     emit('change', props.list[index].val, index)
 }
 
@@ -105,32 +109,43 @@ div {
         width: 18px;
         margin-left: 2px;
     }
+}
 
-    .options {
-        flex-direction: column;
-        transition: all 0.3s ease;
+.options {
+    display: flex;
+    flex-direction: column;
+    transition: all 0.3s ease;
 
-        >.item {
-            padding: 5px 10px;
-            white-space: nowrap;
-            color: rgba(0, 0, 0, 0.8);
-            padding: 7px 11px;
-            min-width: 52px;
-            transition: all 0.3s ease;
+    >.item {
+        white-space: nowrap;
+        color: rgba(0, 0, 0, 0.82);
+        padding: 8px 14px;
+        min-height: 36px;
+        min-width: 64px;
+        box-sizing: border-box;
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        transition: all 0.2s ease;
+
+        >span {
+            transition: all 0.2s ease;
+        }
+
+        &.selected {
+            color: $accent_color;
+            font-weight: 600;
+            background: rgba(46, 204, 113, 0.1);
+        }
+
+        &:hover {
+            cursor: pointer;
+            background: rgba(0, 0, 0, 0.08);
 
             >span {
-                transition: all 0.3s ease;
-            }
-
-            &:hover {
-                cursor: pointer;
-                background: rgba(0, 0, 0, 0.1);
-
-                >span {
-                    color: $accent_color;
-                    margin-left: 5px;
-                    margin-right: -5px;
-                }
+                color: $accent_color;
+                margin-left: 4px;
+                margin-right: -4px;
             }
         }
     }

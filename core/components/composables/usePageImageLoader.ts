@@ -153,10 +153,19 @@ export function usePageImageLoader(options: UsePageImageLoaderOptions) {
         }
     }
 
-    function loaded() {
+    function loaded(imgEl?: HTMLImageElement | null) {
         curLoadStatus.value = ImgLoadStatus.Loaded
         autoRetryQueue.value = []
         isAutoRetryExhausted.value = false
+        if (imgEl && imgEl.naturalWidth > 0 && imgEl.naturalHeight > 0) {
+            const naturalRatio = imgEl.naturalHeight / imgEl.naturalWidth
+            if (
+                !imgPageInfo.value.preciseHeightOfWidth ||
+                Math.abs(imgPageInfo.value.preciseHeightOfWidth - naturalRatio) > 0.005
+            ) {
+                storeAction.setImgPageInfoPreciseHeightOfWidth(index, naturalRatio)
+            }
+        }
         if (imgPageInfo.value.src) {
             void warmMagnifierSource(imgPageInfo.value.src)
         }
