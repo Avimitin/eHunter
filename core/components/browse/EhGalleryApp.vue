@@ -323,14 +323,69 @@
         </section>
       </div>
 
-      <!-- Sticky Bottom Thumb-Zone Action Bar (Left: Back leftest | Right: Back rightest) -->
-      <nav
-        :class="['mob-gallery-dock', 'mj-mat', 'mj-mat--titlebar', `hand-${mojaveState.handedness}`]"
-        aria-label="Gallery actions"
+      <!-- Mobile Compact Icon-Only Floating Side Pill -->
+      <EhMobileFloatingPill
+        ariaLabel="Gallery actions"
+        :disabled-collapse="hasOpenMobileSheet"
       >
+        <a
+          v-if="data.firstReadUrl"
+          :href="data.firstReadUrl"
+          class="mob-pill-btn is-accent"
+          data-eh-start-reading="1"
+          :aria-label="i18n.startReading"
+          :title="i18n.startReading"
+        >
+          <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
+            <path fill="currentColor" d="M4 2.8a.6.6 0 01.92-.51l8.2 5.2a.6.6 0 010 1.02l-8.2 5.2A.6.6 0 014 13.2V2.8z" />
+          </svg>
+        </a>
+
+        <button
+          v-if="data.favPopupUrl || data.isTestMode"
+          type="button"
+          :class="['mob-pill-btn', { 'is-favorited': effectiveFavorited }]"
+          data-eh-fav-btn="1"
+          :aria-label="i18n.favoritesBtn"
+          :title="effectiveFavorited ? effectiveFavoriteLabel : i18n.favoritesBtn"
+          @click="openMobileFavSheet"
+        >
+          {{ effectiveFavorited ? '♥' : '♡' }}
+        </button>
+
         <button
           type="button"
-          class="mj-tb-btn mob-dock-icon"
+          class="mob-pill-btn"
+          data-eh-mobile-tags="1"
+          :aria-label="i18n.tabInfoTags"
+          :title="i18n.tabInfoTags"
+          @click="showMobileTagsSheet = true"
+        >
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+            <path fill="currentColor" d="M2 2.5A1.5 1.5 0 013.5 1h4.172a1.5 1.5 0 011.06.44l5.329 5.328a1.5 1.5 0 010 2.122l-4.171 4.171a1.5 1.5 0 01-2.122 0L2.44 7.732A1.5 1.5 0 012 6.672V2.5zm3 1.5a1 1 0 100 2 1 1 0 000-2z" />
+          </svg>
+          <span v-if="totalTagCount > 0" class="pill-badge">{{ totalTagCount }}</span>
+        </button>
+
+        <button
+          type="button"
+          class="mob-pill-btn"
+          data-eh-mobile-comments="1"
+          :aria-label="i18n.tabComments"
+          :title="i18n.tabComments"
+          @click="showMobileCommentsSheet = true"
+        >
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+            <path fill="currentColor" d="M2.5 2A1.5 1.5 0 001 3.5v7A1.5 1.5 0 002.5 12H5v2.25a.25.25 0 00.427.177L7.854 12H13.5a1.5 1.5 0 001.5-1.5v-7A1.5 1.5 0 0013.5 2h-11z" />
+          </svg>
+          <span v-if="data.comments.length > 0" class="pill-badge">{{ data.comments.length }}</span>
+        </button>
+
+        <span class="mob-pill-sep" aria-hidden="true"></span>
+
+        <button
+          type="button"
+          class="mob-pill-btn"
           data-eh-mobile-back="1"
           :aria-label="i18n.backToList"
           :title="i18n.backToList"
@@ -342,64 +397,16 @@
         </button>
 
         <button
-          v-if="data.favPopupUrl || data.isTestMode"
           type="button"
-          :class="['mj-tb-btn', 'mob-dock-icon', { favorited: effectiveFavorited }]"
-          data-eh-fav-btn="1"
-          :aria-label="i18n.favoritesBtn"
-          :title="effectiveFavorited ? effectiveFavoriteLabel : i18n.favoritesBtn"
-          @click="openMobileFavSheet"
-        >
-          {{ effectiveFavorited ? '♥' : '♡' }}
-        </button>
-
-        <button
-          type="button"
-          class="mj-tb-btn mob-dock-tagged"
-          data-eh-mobile-tags="1"
-          :aria-label="i18n.tabInfoTags"
-          :title="i18n.tabInfoTags"
-          @click="showMobileTagsSheet = true"
-        >
-          <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
-            <path fill="currentColor" d="M2 2.5A1.5 1.5 0 013.5 1h4.172a1.5 1.5 0 011.06.44l5.329 5.328a1.5 1.5 0 010 2.122l-4.171 4.171a1.5 1.5 0 01-2.122 0L2.44 7.732A1.5 1.5 0 012 6.672V2.5zm3 1.5a1 1 0 100 2 1 1 0 000-2z" />
-          </svg>
-          <span class="dock-mini-count">{{ totalTagCount }}</span>
-        </button>
-
-        <button
-          type="button"
-          class="mj-tb-btn mob-dock-tagged"
-          data-eh-mobile-comments="1"
-          :aria-label="i18n.tabComments"
-          :title="i18n.tabComments"
-          @click="showMobileCommentsSheet = true"
-        >
-          <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
-            <path fill="currentColor" d="M2.5 2A1.5 1.5 0 001 3.5v7A1.5 1.5 0 002.5 12H5v2.25a.25.25 0 00.427.177L7.854 12H13.5a1.5 1.5 0 001.5-1.5v-7A1.5 1.5 0 0013.5 2h-11z" />
-          </svg>
-          <span class="dock-mini-count">{{ data.comments.length }}</span>
-        </button>
-
-        <a
-          v-if="data.firstReadUrl"
-          :href="data.firstReadUrl"
-          class="mj-btn mj-btn--default mob-dock-read"
-          data-eh-start-reading="1"
-        >
-          {{ i18n.startReading }}
-        </a>
-
-        <button
-          type="button"
-          class="mj-tb-btn mob-dock-icon"
+          class="mob-pill-btn"
           data-eh-mobile-prefs="1"
           :aria-label="i18n.prefsAndMenu"
+          :title="i18n.prefsAndMenu"
           @click="showMobilePrefsSheet = true"
         >
           ⋯
         </button>
-      </nav>
+      </EhMobileFloatingPill>
     </template>
 
     <!-- Mobile Tags & Info Sheet -->
@@ -659,6 +666,7 @@ import EhBrowseHeader from './EhBrowseHeader.vue'
 import EhPaginationBar from './EhPaginationBar.vue'
 import EhActionModal from './EhActionModal.vue'
 import EhMobileSheet from './EhMobileSheet.vue'
+import EhMobileFloatingPill from './EhMobileFloatingPill.vue'
 import EhFavSheet from './EhFavSheet.vue'
 
 const MOBILE_PREVIEW_COLS_KEY = 'ehunter:browse:mobilePreviewCols'
@@ -735,6 +743,16 @@ function handleFavSaved(payload: { isFavorited: boolean; folderLabel: string }) 
     label: payload.folderLabel
   }
 }
+
+const hasOpenMobileSheet = computed(() =>
+  Boolean(
+    showMobileTagsSheet.value ||
+      showMobileCommentsSheet.value ||
+      showMobilePrefsSheet.value ||
+      favSheetVisible.value ||
+      modalState.visible
+  )
+)
 
 const displayRating = computed(() => {
   const val = ratingAverageOverride.value !== null ? ratingAverageOverride.value : props.data.ratingAverage
@@ -1129,6 +1147,7 @@ onBeforeUnmount(() => {
 .mob-gallery-body {
   flex: 1;
   min-height: 0;
+  padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
   background: var(--mj-content-bg);
   display: flex;
   flex-direction: column;
@@ -1410,58 +1429,6 @@ onBeforeUnmount(() => {
         text-align: right;
         overflow-wrap: anywhere;
       }
-    }
-  }
-}
-
-.mob-gallery-dock {
-  position: sticky;
-  bottom: 0;
-  z-index: 42;
-  width: 100%;
-  padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
-  border-top: 1px solid var(--mj-separator);
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 5px;
-
-  > .mob-dock-icon {
-    width: 34px;
-    height: 38px;
-    padding: 0;
-    font-size: 16px;
-    flex-shrink: 0;
-
-    &.favorited {
-      color: var(--mj-red);
-    }
-  }
-
-  > .mob-dock-tagged {
-    height: 38px;
-    padding: 0 7px;
-    gap: 3px;
-    flex-shrink: 0;
-
-    > .dock-mini-count {
-      font: 600 10.5px/1 var(--mj-font-mono);
-      color: var(--mj-label-2);
-    }
-  }
-
-  > .mob-dock-read {
-    flex: 1 1 auto;
-    min-width: 0;
-    height: 38px;
-    padding: 0 10px;
-    font-size: 12.5px;
-    font-weight: 600;
-  }
-
-  &.hand-right {
-    > [data-eh-mobile-back] {
-      order: 10;
     }
   }
 }

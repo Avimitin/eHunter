@@ -61,6 +61,16 @@
       </div>
     </header>
 
+    <!-- Active Tag Filter Summary Strip -->
+    <div v-if="filterQuery.trim()" class="mytags-active-filter">
+      <button type="button" class="active-filter-btn" @click="showFilterSheet = true">
+        <span>{{ i18n.filterTagsTitle }}: "{{ filterQuery.trim() }}" ({{ filteredTags.length }}/{{ tagsState.length }})</span>
+      </button>
+      <button type="button" class="mj-tb-btn active-filter-clear" @click="filterQuery = ''">
+        {{ i18n.clearBtn }}
+      </button>
+    </div>
+
     <!-- Scrollable Dense Tag Rows -->
     <main class="mytags-list-well">
       <div v-if="filteredTags.length === 0" class="mytags-empty">
@@ -116,13 +126,61 @@
       </div>
     </main>
 
-    <!-- Thumb-Zone Bottom Bar -->
-    <nav :class="['mob-bottom-dock', 'mj-mat', 'mj-mat--titlebar', `hand-${mojaveState.handedness}`]" aria-label="My Tags bar">
+    <!-- Mobile Compact Icon-Only Floating Side Pill -->
+    <EhMobileFloatingPill
+      ariaLabel="My Tags bar"
+      :has-indicator="Boolean(filterQuery.trim())"
+      :disabled-collapse="hasOpenMobileSheet"
+    >
       <button
         type="button"
-        class="mj-tb-btn dock-icon-btn"
+        class="mob-pill-btn"
+        data-eh-mytags-filter="1"
+        :aria-label="i18n.filterTagsTitle"
+        :title="i18n.filterTagsTitle"
+        @click="showFilterSheet = true"
+      >
+        <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
+          <path fill="currentColor" d="M11.742 10.344a6.5 6.5 0 10-1.397 1.398h-.001l3.85 3.85a1 1 0 001.415-1.414l-3.85-3.85zm-5.242.656a5 5 0 110-10 5 5 0 010 10z" />
+        </svg>
+        <span v-if="filterQuery.trim()" class="pill-dot" aria-hidden="true"></span>
+      </button>
+
+      <button
+        type="button"
+        class="mob-pill-btn is-accent"
+        data-eh-mytags-add="1"
+        :aria-label="i18n.addTagBtn"
+        :title="i18n.addTagBtn"
+        @click="openAddSheet"
+      >
+        <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
+          <path fill="currentColor" d="M8 2a.75.75 0 01.75.75v4.5h4.5a.75.75 0 010 1.5h-4.5v4.5a.75.75 0 01-1.5 0v-4.5h-4.5a.75.75 0 010-1.5h4.5v-4.5A.75.75 0 018 2z" />
+        </svg>
+      </button>
+
+      <button
+        v-if="internalNavLinks.length > 0"
+        type="button"
+        class="mob-pill-btn"
+        data-eh-mobile-sections="1"
+        :aria-label="i18n.sectionsBtn"
+        :title="i18n.sectionsBtn"
+        @click="showSectionsSheet = true"
+      >
+        <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
+          <path fill="currentColor" d="M2 3.5A1.5 1.5 0 013.5 2h3.172a1.5 1.5 0 011.06.44l.829.828a.5.5 0 00.353.146H12.5A1.5 1.5 0 0114 4.914V12.5A1.5 1.5 0 0112.5 14h-9A1.5 1.5 0 012 12.5v-9z" />
+        </svg>
+      </button>
+
+      <span class="mob-pill-sep" aria-hidden="true"></span>
+
+      <button
+        type="button"
+        class="mob-pill-btn"
         data-eh-mobile-back="1"
         aria-label="Back"
+        title="Back"
         @click="handleBack"
       >
         <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
@@ -130,57 +188,60 @@
         </svg>
       </button>
 
-      <div class="dock-filter-box">
-        <svg class="dock-search-glass" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
-          <path fill="currentColor" d="M11.742 10.344a6.5 6.5 0 10-1.397 1.398h-.001l3.85 3.85a1 1 0 001.415-1.414l-3.85-3.85zm-5.242.656a5 5 0 110-10 5 5 0 010 10z" />
-        </svg>
-        <input
-          v-model="filterQuery"
-          type="search"
-          class="mj-field dock-filter-input"
-          placeholder="Filter tags…"
-          aria-label="Filter tags"
-        />
-        <button
-          v-if="filterQuery"
-          type="button"
-          class="dock-filter-clear"
-          aria-label="Clear filter"
-          @click="filterQuery = ''"
-        >
-          ×
-        </button>
-      </div>
-
       <button
         type="button"
-        class="mj-btn mj-btn--default dock-add-btn"
-        data-eh-mytags-add="1"
-        @click="openAddSheet"
-      >
-        + {{ i18n.addTagBtn }}
-      </button>
-
-      <button
-        v-if="internalNavLinks.length > 0"
-        type="button"
-        class="mj-tb-btn dock-sec-btn"
-        data-eh-mobile-sections="1"
-        @click="showSectionsSheet = true"
-      >
-        {{ i18n.sectionsBtn }}
-      </button>
-
-      <button
-        type="button"
-        class="mj-tb-btn dock-prefs-btn"
+        class="mob-pill-btn"
         data-eh-mobile-prefs="1"
         :aria-label="i18n.prefsAndMenu"
+        :title="i18n.prefsAndMenu"
         @click="showPrefsSheet = true"
       >
         ⋯
       </button>
-    </nav>
+    </EhMobileFloatingPill>
+
+    <!-- Sheet 0: Filter Tags -->
+    <EhMobileSheet
+      :visible="showFilterSheet"
+      :title="i18n.filterTagsTitle"
+      @close="showFilterSheet = false"
+    >
+      <div class="mob-sheet-section">
+        <div class="mytags-sheet-filter-box">
+          <svg class="filter-glass" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+            <path fill="currentColor" d="M11.742 10.344a6.5 6.5 0 10-1.397 1.398h-.001l3.85 3.85a1 1 0 001.415-1.414l-3.85-3.85zm-5.242.656a5 5 0 110-10 5 5 0 010 10z" />
+          </svg>
+          <input
+            v-model="filterQuery"
+            type="search"
+            enterkeyhint="search"
+            class="mj-field mob-sheet-input filter-input-padded"
+            :placeholder="i18n.filterTagsPlaceholder"
+            :aria-label="i18n.filterTagsTitle"
+            @keydown.enter.prevent="showFilterSheet = false"
+          />
+          <button
+            v-if="filterQuery"
+            type="button"
+            class="filter-clear-x"
+            :aria-label="i18n.clearBtn"
+            @click="filterQuery = ''"
+          >
+            ×
+          </button>
+        </div>
+        <span class="mytags-filter-match-count">{{ filteredTags.length }} / {{ tagsState.length }}</span>
+      </div>
+
+      <template #footer>
+        <button type="button" class="mj-btn mob-footer-btn" @click="filterQuery = ''">
+          {{ i18n.clearBtn }}
+        </button>
+        <button type="button" class="mj-btn mj-btn--default mob-footer-primary" @click="showFilterSheet = false">
+          {{ i18n.doneBtn }}
+        </button>
+      </template>
+    </EhMobileSheet>
 
     <!-- Sheet 1: Add Tag -->
     <EhMobileSheet
@@ -451,6 +512,7 @@ import {
 } from '../../store/mojaveTheme'
 import { writeCachedWatchedTags } from '../../utils/watchedTagsCache'
 import EhMobileSheet from './EhMobileSheet.vue'
+import EhMobileFloatingPill from './EhMobileFloatingPill.vue'
 
 const props = defineProps<{
   data: EhMyTagsPageData
@@ -467,6 +529,7 @@ const selectedTagset = ref(props.data.currentTagset || '1')
 const activeTab = ref<'all' | 'watched' | 'hidden'>('all')
 const filterQuery = ref('')
 
+const showFilterSheet = ref(false)
 const showAddSheet = ref(false)
 const showSectionsSheet = ref(false)
 const showPrefsSheet = ref(false)
@@ -503,6 +566,15 @@ const editColorPicker = computed({
 })
 
 const internalNavLinks = computed(() => props.data.navLinks.filter((l) => !l.isExternal))
+const hasOpenMobileSheet = computed(() =>
+  Boolean(
+    showFilterSheet.value ||
+      showAddSheet.value ||
+      editingTag.value ||
+      showSectionsSheet.value ||
+      showPrefsSheet.value
+  )
+)
 const watchedCount = computed(() => tagsState.value.filter((t) => t.watched).length)
 const hiddenCount = computed(() => tagsState.value.filter((t) => t.hidden).length)
 
@@ -781,9 +853,49 @@ function triggerOriginalUi() {
   }
 }
 
+.mytags-active-filter {
+  width: 100%;
+  min-height: 32px;
+  padding: 3px 8px;
+  border-bottom: 0.5px solid var(--mj-separator);
+  background: var(--mj-header-bg);
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+
+  > .active-filter-btn {
+    flex: 1;
+    min-width: 0;
+    height: 26px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--mj-label-2);
+    font: 500 11.5px/1.2 var(--mj-font);
+    text-align: left;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+  }
+
+  > .active-filter-clear {
+    height: 24px;
+    padding: 0 8px;
+    font-size: 11px;
+    flex-shrink: 0;
+  }
+}
+
 .mytags-list-well {
   flex: 1;
   min-height: 0;
+  padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
   display: flex;
   flex-direction: column;
 }
@@ -897,82 +1009,47 @@ function triggerOriginalUi() {
   }
 }
 
-.mob-bottom-dock {
-  position: sticky;
-  bottom: 0;
-  z-index: 42;
+.mytags-sheet-filter-box {
+  position: relative;
   width: 100%;
-  padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
-  border-top: 1px solid var(--mj-separator);
   display: flex;
   flex-direction: row;
   align-items: center;
-  gap: 5px;
 
-  > .dock-icon-btn,
-  > .dock-prefs-btn {
-    width: 34px;
-    height: 36px;
-    padding: 0;
-    flex-shrink: 0;
+  > .filter-glass {
+    position: absolute;
+    left: 10px;
+    color: var(--mj-label-2);
+    pointer-events: none;
   }
 
-  > .dock-filter-box {
-    position: relative;
-    flex: 1 1 auto;
-    min-width: 0;
+  > .filter-input-padded {
+    padding-left: 30px;
+    padding-right: 30px;
+  }
+
+  > .filter-clear-x {
+    position: absolute;
+    right: 8px;
+    width: 20px;
+    height: 20px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--mj-label-3);
+    color: var(--mj-window-bg);
+    font-size: 13px;
+    padding: 0;
+    cursor: pointer;
     display: flex;
     flex-direction: row;
     align-items: center;
-
-    > .dock-search-glass {
-      position: absolute;
-      left: 8px;
-      color: var(--mj-label-2);
-      pointer-events: none;
-    }
-
-    > .dock-filter-input {
-      width: 100%;
-      height: 36px;
-      border-radius: 6px;
-      padding: 0 24px 0 26px;
-      font-size: 14px;
-      -webkit-appearance: none;
-    }
-
-    > .dock-filter-clear {
-      position: absolute;
-      right: 6px;
-      width: 18px;
-      height: 18px;
-      border: 0;
-      border-radius: 50%;
-      background: var(--mj-label-3);
-      color: var(--mj-window-bg);
-      font-size: 12px;
-      padding: 0;
-      cursor: pointer;
-      display: flex;
-      flex-direction: row;
-      align-items: center;
-      justify-content: center;
-    }
+    justify-content: center;
   }
+}
 
-  > .dock-add-btn,
-  > .dock-sec-btn {
-    height: 36px;
-    padding: 0 9px;
-    font-size: 12px;
-    flex-shrink: 0;
-  }
-
-  &.hand-right {
-    > [data-eh-mobile-back] {
-      order: 10;
-    }
-  }
+.mytags-filter-match-count {
+  font: 500 11.5px/1.2 var(--mj-font-mono);
+  color: var(--mj-label-2);
 }
 
 .mob-sheet-section {

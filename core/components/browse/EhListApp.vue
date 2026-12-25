@@ -240,7 +240,7 @@
                       <span class="sort-glyph">{{ sortGlyph('pages') }}</span>
                     </button>
                   </th>
-                  <th scope="col" :aria-sort="ariaSortFor('rating')" class="col-num">
+                  <th scope="col" :aria-sort="ariaSortFor('rating')" class="col-num col-rating">
                     <button type="button" class="th-sort-btn" @click="toggleSort('rating')">
                       <span>{{ i18n.colRating }}</span>
                       <span class="sort-glyph">{{ sortGlyph('rating') }}</span>
@@ -309,7 +309,7 @@
                     <span :class="['eh-cat-badge', item.categoryClass]">{{ item.category }}</span>
                   </td>
                   <td class="cell-num">{{ item.pageCount > 0 ? item.pageCount : '—' }}</td>
-                  <td class="cell-num"><span class="mj-star">★</span>{{ item.rating.toFixed(1) }}</td>
+                  <td class="cell-num"><span class="mj-star">★</span>{{ item.rating.toFixed(1) }}<span v-if="isItemFavorited(item)" class="mj-fav-heart" data-eh-fav-indicator="1" :title="getItemFavoriteTitle(item)" aria-label="Favorited">♥</span></td>
                   <td class="cell-lang">
                     {{ item.language ? (item.isTranslated ? `${item.language}·TR` : item.language) : '—' }}
                   </td>
@@ -387,9 +387,9 @@
                   <span :class="['eh-cat-badge', item.categoryClass]">{{ item.category }}</span>
                   <span v-if="item.rankText" class="mono-meta">{{ item.rankText }}</span>
                   <span v-if="item.pageCount > 0" class="mono-meta">{{ item.pageCount }}p</span>
-                  <span class="mono-meta"><span class="mj-star">★</span>{{ item.rating.toFixed(1) }}</span>
+                  <span class="mono-meta"><span class="mj-star">★</span>{{ item.rating.toFixed(1) }}<span v-if="isItemFavorited(item)" class="mj-fav-heart" data-eh-fav-indicator="1" :title="getItemFavoriteTitle(item)" aria-label="Favorited">♥</span></span>
                   <span v-if="item.language" class="mono-meta">{{ item.language }}</span>
-                  <span v-if="item.posted" class="mono-meta">{{ item.posted.slice(5, 10) }}</span>
+                  <span v-if="item.posted" class="mono-meta" data-eh-card-datetime="1">{{ item.posted.slice(0, 16) }}</span>
                   <span v-if="item.uploader" class="uploader-inline">{{ item.uploader }}</span>
                 </div>
 
@@ -490,7 +490,10 @@
 
               <div class="card-dense-line">
                 <span class="cat-short">{{ item.rankText ? `${item.rankText} ` : '' }}{{ item.category }}</span>
-                <span class="mono-num">{{ item.pageCount > 0 ? `${item.pageCount}p` : '' }} <span class="mj-star">★</span>{{ item.rating.toFixed(1) }}</span>
+                <span class="mono-num">{{ item.pageCount > 0 ? `${item.pageCount}p` : '' }} <span class="mj-star">★</span>{{ item.rating.toFixed(1) }}<span v-if="isItemFavorited(item)" class="mj-fav-heart" data-eh-fav-indicator="1" :title="getItemFavoriteTitle(item)" aria-label="Favorited">♥</span></span>
+              </div>
+              <div v-if="item.posted" class="card-date-line" data-eh-card-datetime="1">
+                {{ item.posted.slice(0, 16) }}
               </div>
             </div>
 
@@ -503,7 +506,7 @@
                 </span>
                 <span class="desk-pages-rating">
                   <span v-if="item.pageCount > 0">{{ item.pageCount }}p</span>
-                  <span><span class="mj-star">★</span>{{ item.rating.toFixed(1) }}</span>
+                  <span><span class="mj-star">★</span>{{ item.rating.toFixed(1) }}<span v-if="isItemFavorited(item)" class="mj-fav-heart" data-eh-fav-indicator="1" :title="getItemFavoriteTitle(item)" aria-label="Favorited">♥</span></span>
                 </span>
               </div>
 
@@ -532,7 +535,7 @@
 
               <div class="desk-card-footer">
                 <div class="desk-footer-meta">
-                  <span v-if="item.posted" class="desk-date">{{ item.posted.slice(0, 10) }}</span>
+                  <span v-if="item.posted" class="desk-date" data-eh-card-datetime="1">{{ item.posted.slice(0, 16) }}</span>
                   <a
                     v-if="item.uploader && item.uploaderUrl"
                     :href="item.uploaderUrl"
@@ -600,67 +603,66 @@
       :summary-text="statusSummaryText"
     />
 
-    <!-- Mobile Sticky Bottom Chrome: Favorites Category Bar + Thumb-Zone Navigation Bar -->
-    <div v-if="isMobileBrowse" class="mob-bottom-chrome">
-      <div v-if="data.favFolders.length > 0" class="mob-fav-strip mj-mat mj-mat--titlebar" data-eh-fav-strip="1">
-        <a
-          v-for="folder in data.favFolders"
-          :key="folder.favcat + folder.label"
-          :href="folder.url"
-          :aria-pressed="folder.active"
-          class="mob-fav-chip"
-        >
-          <span>{{ folder.label }}</span>
-          <span v-if="folder.count" class="folder-num">({{ folder.count }})</span>
-        </a>
-      </div>
-
-      <nav
-        :class="['mob-bottom-dock', 'mj-mat', 'mj-mat--titlebar', `hand-${mojaveState.handedness}`]"
-        aria-label="Mobile browse bar"
-      >
+    <!-- Mobile Compact Icon-Only Floating Side Pill -->
+    <EhMobileFloatingPill
+      v-if="isMobileBrowse"
+      ariaLabel="Mobile browse bar"
+      :has-indicator="hasAnyActiveFilter || hasActiveFavFolder"
+      :disabled-collapse="hasOpenMobileSheet"
+    >
       <button
         type="button"
-        class="dock-search-bar"
+        class="mob-pill-btn"
         data-eh-cat-toggle="1"
         data-eh-search-trigger="1"
         :aria-label="i18n.filtersTitle"
+        :title="i18n.filtersTitle"
         @click="showMobileFilterSheet = true"
       >
-        <svg class="dock-search-glass" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+        <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
           <path fill="currentColor" d="M11.742 10.344a6.5 6.5 0 10-1.397 1.398h-.001l3.85 3.85a1 1 0 001.415-1.414l-3.85-3.85zm-5.242.656a5 5 0 110-10 5 5 0 010 10z" />
         </svg>
-        <span :class="['dock-search-text', { placeholder: !query }]">{{ query || `${i18n.searchBtn}…` }}</span>
-        <span v-if="enabledCategoryCount < 10" class="dock-filter-badge">{{ enabledCategoryCount }}/10</span>
-        <span v-else-if="hasAnyActiveFilter" class="dock-filter-dot" aria-hidden="true"></span>
+        <span v-if="enabledCategoryCount < 10" class="pill-badge">{{ enabledCategoryCount }}</span>
+        <span v-else-if="hasAnyActiveFilter" class="pill-dot" aria-hidden="true"></span>
       </button>
 
       <button
         type="button"
-        class="mj-tb-btn dock-btn dock-sections"
+        class="mob-pill-btn"
         data-eh-mobile-sections="1"
+        :aria-label="i18n.sectionsBtn"
+        :title="activeSectionLabel"
         @click="showMobileSectionsSheet = true"
       >
-        <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+        <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
           <path fill="currentColor" d="M2 3.5A1.5 1.5 0 013.5 2h3.172a1.5 1.5 0 011.06.44l.829.828a.5.5 0 00.353.146H12.5A1.5 1.5 0 0114 4.914V12.5A1.5 1.5 0 0112.5 14h-9A1.5 1.5 0 012 12.5v-9z" />
         </svg>
-        <span class="dock-btn-text">{{ compactSectionLabel }}</span>
+        <span v-if="hasActiveFavFolder" class="pill-dot" aria-hidden="true"></span>
       </button>
 
-      <div class="mj-seg dock-nav-seg" aria-label="Page navigation">
+      <template v-if="effectivePrevUrl || effectiveNextUrl || hasMobilePagerOptions">
+        <span class="mob-pill-sep" aria-hidden="true"></span>
+
         <a
           v-if="effectivePrevUrl"
           :href="effectivePrevUrl"
-          class="nav-seg-cell"
+          class="mob-pill-btn"
           aria-label="Previous page"
+          title="Previous page"
         >
-          ‹
+          <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
+            <path fill="currentColor" d="M10.5 13L5.5 8l5-5 1.06 1.06L7.62 8l3.94 3.94z" />
+          </svg>
         </a>
-        <span v-else class="nav-seg-cell disabled">‹</span>
+        <span v-else class="mob-pill-btn disabled" aria-hidden="true">
+          <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
+            <path fill="currentColor" d="M10.5 13L5.5 8l5-5 1.06 1.06L7.62 8l3.94 3.94z" />
+          </svg>
+        </span>
 
         <button
           type="button"
-          class="nav-seg-cell jump-icon-btn"
+          class="mob-pill-btn"
           data-eh-mobile-jump="1"
           :disabled="!hasMobilePagerOptions"
           :aria-label="i18n.jumpSeek"
@@ -675,25 +677,34 @@
         <a
           v-if="effectiveNextUrl"
           :href="effectiveNextUrl"
-          class="nav-seg-cell"
+          class="mob-pill-btn"
           aria-label="Next page"
+          title="Next page"
         >
-          ›
+          <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
+            <path fill="currentColor" d="M5.5 3l5 5-5 5-1.06-1.06L8.38 8 4.44 4.06z" />
+          </svg>
         </a>
-        <span v-else class="nav-seg-cell disabled">›</span>
-      </div>
+        <span v-else class="mob-pill-btn disabled" aria-hidden="true">
+          <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
+            <path fill="currentColor" d="M5.5 3l5 5-5 5-1.06-1.06L8.38 8 4.44 4.06z" />
+          </svg>
+        </span>
+      </template>
+
+      <span class="mob-pill-sep" aria-hidden="true"></span>
 
       <button
         type="button"
-        class="mj-tb-btn dock-btn dock-prefs"
+        class="mob-pill-btn"
         data-eh-mobile-prefs="1"
         :aria-label="i18n.prefsAndMenu"
+        :title="i18n.prefsAndMenu"
         @click="showMobilePrefsSheet = true"
       >
         ⋯
       </button>
-    </nav>
-    </div>
+    </EhMobileFloatingPill>
 
     <!-- Sheet 1: Mobile Unified Filter & Search (Search Input at Bottom) -->
     <EhMobileSheet
@@ -870,6 +881,23 @@
       :title="i18n.sectionsBtn"
       @close="showMobileSectionsSheet = false"
     >
+      <div v-if="data.favFolders.length > 0" class="mob-sheet-section" data-eh-fav-strip="1">
+        <span class="mob-sec-heading">{{ i18n.favFoldersHeading }}</span>
+        <div class="mob-nav-list">
+          <a
+            v-for="folder in data.favFolders"
+            :key="folder.favcat + folder.label"
+            :href="folder.url"
+            :aria-current="folder.active ? 'page' : undefined"
+            :class="['mob-nav-row', { active: folder.active }]"
+            @click="showMobileSectionsSheet = false"
+          >
+            <span>{{ folder.label }}</span>
+            <span class="row-arrow">{{ folder.count ? `(${folder.count}) ›` : '›' }}</span>
+          </a>
+        </div>
+      </div>
+
       <div v-if="internalNavLinks.length > 0" class="mob-sheet-section">
         <span class="mob-sec-heading">Locations</span>
         <div class="mob-nav-list">
@@ -991,7 +1019,7 @@
             <div class="peek-badge-line">
               <span :class="['eh-cat-badge', peekItem.categoryClass]">{{ peekItem.category }}</span>
               <span v-if="peekItem.pageCount > 0" class="mono-meta">{{ peekItem.pageCount }}p</span>
-              <span class="mono-meta"><span class="mj-star">★</span>{{ peekItem.rating.toFixed(1) }}</span>
+              <span class="mono-meta"><span class="mj-star">★</span>{{ peekItem.rating.toFixed(1) }}<span v-if="isItemFavorited(peekItem)" class="mj-fav-heart" data-eh-fav-indicator="1" :title="getItemFavoriteTitle(peekItem)" aria-label="Favorited">♥</span></span>
             </div>
             <div class="peek-title">{{ peekItem.title }}</div>
             <div v-if="showMatchedWatchedTagsSection && getMatchedWatchedTags(peekItem).length > 0" class="matched-watched-tags">
@@ -1246,6 +1274,7 @@ import EhBrowseHeader from './EhBrowseHeader.vue'
 import EhPaginationBar from './EhPaginationBar.vue'
 import EhActionModal from './EhActionModal.vue'
 import EhMobileSheet from './EhMobileSheet.vue'
+import EhMobileFloatingPill from './EhMobileFloatingPill.vue'
 import EhFavSheet from './EhFavSheet.vue'
 
 const VIEW_MODE_STORAGE_KEY = 'ehunter:browse:viewMode'
@@ -1526,6 +1555,22 @@ const compactSectionLabel = computed(() => {
   }
   return label
 })
+
+const hasOpenMobileSheet = computed(() =>
+  Boolean(
+    showMobileFilterSheet.value ||
+      showMobileSectionsSheet.value ||
+      showMobileJumpSheet.value ||
+      showMobilePrefsSheet.value ||
+      peekItem.value ||
+      favSheetState.visible ||
+      modalState.visible
+  )
+)
+
+const hasActiveFavFolder = computed(() =>
+  props.data.favFolders.some((f) => f.active && f.favcat !== 'all')
+)
 
 const enabledCategoryCount = computed(() => {
   return EH_CATEGORIES.filter((cat) => (fCats.value & cat.bit) === 0).length
@@ -2014,54 +2059,6 @@ onBeforeUnmount(() => {
   &.cta { background: var(--mj-brown); opacity: 0.88; }
 }
 
-.mob-fav-strip {
-  width: 100%;
-  height: 36px;
-  padding: 0 8px;
-  border-top: 1px solid var(--mj-separator);
-  background: var(--mj-mat-titlebar);
-  overflow-x: auto;
-  scrollbar-width: none;
-  display: flex;
-  flex-direction: row;
-  flex-wrap: nowrap;
-  align-items: center;
-  gap: 6px;
-
-  &::-webkit-scrollbar {
-    display: none;
-  }
-
-  > .mob-fav-chip {
-    flex-shrink: 0;
-    height: 24px;
-    padding: 0 8px;
-    border-radius: 4px;
-    border: 0.5px solid var(--mj-separator);
-    background: var(--mj-fill);
-    color: var(--mj-label);
-    font-size: 11px;
-    white-space: nowrap;
-    display: inline-flex;
-    flex-direction: row;
-    align-items: center;
-    gap: 4px;
-
-    &[aria-pressed="true"] {
-      background: var(--mj-selection-bg);
-      color: var(--mj-accent-fg);
-      border-color: transparent;
-      font-weight: 600;
-    }
-
-    > .folder-num {
-      font-family: var(--mj-font-mono);
-      font-size: 10px;
-      opacity: 0.8;
-    }
-  }
-}
-
 .mob-active-filter-bar {
   width: 100%;
   min-height: 32px;
@@ -2190,6 +2187,10 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
 
+  @media (max-width: 767px) {
+    padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  }
+
   > .content-subhead {
     padding: 4px 10px;
     border-bottom: 1px solid var(--mj-separator);
@@ -2263,6 +2264,7 @@ onBeforeUnmount(() => {
 
     &.col-cat { width: 88px; }
     &.col-num { width: 56px; }
+    &.col-rating { width: 64px; }
     &.col-lang { width: 76px; }
     &.col-date { width: 112px; }
     &.col-uploader { width: 108px; }
@@ -2792,6 +2794,15 @@ onBeforeUnmount(() => {
           flex-shrink: 0;
         }
       }
+
+      > .card-date-line {
+        font: 400 9.5px/1.2 var(--mj-font-mono);
+        color: var(--mj-label-2);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        font-variant-numeric: tabular-nums;
+      }
     }
   }
 
@@ -2818,6 +2829,13 @@ onBeforeUnmount(() => {
 
 .mj-star {
   color: var(--mj-star-yellow);
+}
+
+.mj-fav-heart {
+  color: var(--mj-fav-heart);
+  font-size: 0.9em;
+  line-height: 1;
+  margin-left: 2px;
 }
 
 .tag-accent-dot {
@@ -2912,144 +2930,6 @@ onBeforeUnmount(() => {
   &:hover {
     background: var(--mj-fill-strong);
     color: var(--mj-label);
-  }
-}
-
-/* Mobile Sticky Bottom Chrome (Favorites Strip + Dock) */
-.mob-bottom-chrome {
-  position: sticky;
-  bottom: 0;
-  z-index: 42;
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-}
-
-/* Mobile Thumb-Zone Sticky Bottom Dock */
-.mob-bottom-dock {
-  width: 100%;
-  padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
-  border-top: 1px solid var(--mj-separator);
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  gap: 5px;
-
-  > .dock-search-bar {
-    flex: 1 1 auto;
-    min-width: 0;
-    height: 36px;
-    padding: 0 8px;
-    border-radius: 6px;
-    border: 0.5px solid var(--mj-field-border);
-    background: var(--mj-field-bg);
-    color: var(--mj-label);
-    font: 400 13px/1 var(--mj-font);
-    cursor: pointer;
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    gap: 5px;
-
-    > .dock-search-glass {
-      flex-shrink: 0;
-      color: var(--mj-label-2);
-    }
-
-    > .dock-search-text {
-      flex: 1;
-      min-width: 0;
-      text-align: left;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-
-      &.placeholder {
-        color: var(--mj-placeholder);
-      }
-    }
-
-    > .dock-filter-badge {
-      flex-shrink: 0;
-      padding: 1px 4px;
-      border-radius: 3px;
-      border: 0.5px solid var(--mj-separator);
-      background: var(--mj-fill);
-      color: var(--mj-label-2);
-      font: 600 10px/1.2 var(--mj-font-mono);
-    }
-
-    > .dock-filter-dot {
-      flex-shrink: 0;
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: var(--mj-accent);
-    }
-  }
-
-  > .dock-btn {
-    height: 36px;
-    padding: 0 8px;
-    flex-shrink: 0;
-
-    &.dock-sections {
-      max-width: 84px;
-      font-size: 12px;
-
-      > .dock-btn-text {
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-      }
-    }
-
-    &.dock-prefs {
-      width: 36px;
-      padding: 0;
-      font-size: 16px;
-    }
-  }
-
-  > .dock-nav-seg {
-    height: 36px;
-    flex-shrink: 0;
-
-    > .nav-seg-cell {
-      width: 31px;
-      height: 100%;
-      padding: 0;
-      border: 0;
-      background: transparent;
-      color: var(--mj-label);
-      font: 600 15px/1 var(--mj-font);
-      cursor: pointer;
-      display: inline-flex;
-      flex-direction: row;
-      align-items: center;
-      justify-content: center;
-
-      &.jump-icon-btn {
-        width: 34px;
-      }
-
-      & + .nav-seg-cell {
-        border-inline-start: 1px solid var(--mj-separator);
-      }
-
-      &.disabled,
-      &:disabled {
-        opacity: 0.35;
-        pointer-events: none;
-      }
-    }
-  }
-
-  &.hand-left {
-    > .dock-nav-seg {
-      order: -1;
-    }
   }
 }
 

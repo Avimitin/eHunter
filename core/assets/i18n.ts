@@ -1273,5 +1273,30 @@ export default <any>{
       cn: '右手',
       en: 'Right Hand',
       jp: '右手'
+    },
+    filterTagsTitle: {
+      cn: '筛选标签',
+      en: 'Filter Tags',
+      jp: 'タグ絞り込み'
+    },
+    filterTagsPlaceholder: {
+      cn: '按标签名筛选…',
+      en: 'Filter tags…',
+      jp: 'タグを検索…'
+    },
+    favFoldersHeading: {
+      cn: '收藏夹',
+      en: 'Favorite Folders',
+      jp: 'お気に入りフォルダ'
+    },
+    expandToolbar: {
+      cn: '展开快捷栏',
+      en: 'Expand controls',
+      jp: '操作バーを展開'
+    },
+    collapseToolbar: {
+      cn: '收起快捷栏',
+      en: 'Collapse controls',
+      jp: '操作バーを折りたたむ'
     }
 }
