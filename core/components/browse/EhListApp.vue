@@ -640,6 +640,17 @@
         <span v-if="hasActiveFavFolder" class="pill-dot" aria-hidden="true"></span>
       </button>
 
+      <button
+        type="button"
+        class="mob-pill-btn"
+        data-eh-mobile-prefs="1"
+        :aria-label="i18n.prefsAndMenu"
+        :title="i18n.prefsAndMenu"
+        @click="showMobilePrefsSheet = true"
+      >
+        ⋯
+      </button>
+
       <template v-if="effectivePrevUrl || effectiveNextUrl || hasMobilePagerOptions">
         <span class="mob-pill-sep" aria-hidden="true"></span>
 
@@ -660,20 +671,6 @@
           </svg>
         </span>
 
-        <button
-          type="button"
-          class="mob-pill-btn"
-          data-eh-mobile-jump="1"
-          :disabled="!hasMobilePagerOptions"
-          :aria-label="i18n.jumpSeek"
-          :title="i18n.jumpSeek"
-          @click="showMobileJumpSheet = true"
-        >
-          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-            <path fill="currentColor" d="M4.5 1a.5.5 0 01.5.5V2h6v-.5a.5.5 0 011 0V2h1.5A1.5 1.5 0 0115 3.5v10a1.5 1.5 0 01-1.5 1.5h-11A1.5 1.5 0 011 13.5v-10A1.5 1.5 0 012.5 2H4v-.5a.5.5 0 01.5-.5zM2.5 5v8.5a.5.5 0 00.5.5h10a.5.5 0 00.5-.5V5h-11zm2 2.5a.5.5 0 01.5-.5h2a.5.5 0 01.5.5v2a.5.5 0 01-.5.5H5a.5.5 0 01-.5-.5v-2z" />
-          </svg>
-        </button>
-
         <a
           v-if="effectiveNextUrl"
           :href="effectiveNextUrl"
@@ -690,20 +687,23 @@
             <path fill="currentColor" d="M5.5 3l5 5-5 5-1.06-1.06L8.38 8 4.44 4.06z" />
           </svg>
         </span>
+
+        <span class="mob-pill-sep" aria-hidden="true"></span>
+
+        <button
+          type="button"
+          class="mob-pill-btn"
+          data-eh-mobile-jump="1"
+          :disabled="!hasMobilePagerOptions"
+          :aria-label="i18n.jumpSeek"
+          :title="i18n.jumpSeek"
+          @click="showMobileJumpSheet = true"
+        >
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+            <path fill="currentColor" d="M4.5 1a.5.5 0 01.5.5V2h6v-.5a.5.5 0 011 0V2h1.5A1.5 1.5 0 0115 3.5v10a1.5 1.5 0 01-1.5 1.5h-11A1.5 1.5 0 011 13.5v-10A1.5 1.5 0 012.5 2H4v-.5a.5.5 0 01.5-.5zM2.5 5v8.5a.5.5 0 00.5.5h10a.5.5 0 00.5-.5V5h-11zm2 2.5a.5.5 0 01.5-.5h2a.5.5 0 01.5.5v2a.5.5 0 01-.5.5H5a.5.5 0 01-.5-.5v-2z" />
+          </svg>
+        </button>
       </template>
-
-      <span class="mob-pill-sep" aria-hidden="true"></span>
-
-      <button
-        type="button"
-        class="mob-pill-btn"
-        data-eh-mobile-prefs="1"
-        :aria-label="i18n.prefsAndMenu"
-        :title="i18n.prefsAndMenu"
-        @click="showMobilePrefsSheet = true"
-      >
-        ⋯
-      </button>
     </EhMobileFloatingPill>
 
     <!-- Sheet 1: Mobile Unified Filter & Search (Search Input at Bottom) -->

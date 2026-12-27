@@ -6,6 +6,14 @@
     :data-collapsed="String(collapsed)"
     data-eh-floating-pill="1"
     :aria-label="ariaLabel"
+    :style="{ '--pill-y': position }"
+    @pointerdown="startDrag"
+    @pointermove="moveDrag"
+    @pointerup="endDrag"
+    @pointercancel="endDrag"
+    @lostpointercapture="endDrag"
+    @dragstart.prevent
+    @click.capture="guardClick"
   >
     <div v-if="!collapsed" class="mob-pill-body mj-mat mj-mat--titlebar">
       <slot />
@@ -17,7 +25,7 @@
         :title="i18n.collapseToolbar"
         @click="collapse"
       >
-        <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
           <path
             v-if="mojaveState.handedness === 'left'"
             fill="currentColor"
@@ -41,7 +49,7 @@
       :title="i18n.expandToolbar"
       @click="expand"
     >
-      <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
         <path
           v-if="mojaveState.handedness === 'left'"
           fill="currentColor"
@@ -60,6 +68,7 @@
 
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
+import PlatformService from '../../../src/platform/base/service/PlatformService.js'
 import { i18n } from '../../store/i18n'
 import { mojaveState } from '../../store/mojaveTheme'
 
@@ -77,6 +86,48 @@ const props = withDefaults(
 
 const rootRef = ref<HTMLElement | null>(null)
 const collapsed = ref(false)
+const positionKey = 'ehunter:mojave:pillY'
+const savedPosition = Number(PlatformService.storageGet(positionKey, 0.5))
+const position = ref(savedPosition >= 0 && savedPosition <= 1 ? savedPosition : 0.5)
+let drag: { id: number; startX: number; startY: number; centerY: number } | null = null
+let didDrag = false
+
+function startDrag(event: PointerEvent) {
+  if (!event.isPrimary || event.button !== 0 || !rootRef.value) return
+  const rect = rootRef.value.getBoundingClientRect()
+  drag = {
+    id: event.pointerId,
+    startX: event.clientX,
+    startY: event.clientY,
+    centerY: rect.top + rect.height / 2
+  }
+  didDrag = false
+  // Keep taps targeted at the original control even when pressing its icon.
+  const control = (event.target as Element).closest('button, a') || rootRef.value
+  control.setPointerCapture(event.pointerId)
+}
+
+function moveDrag(event: PointerEvent) {
+  if (drag?.id !== event.pointerId) return
+  const delta = event.clientY - drag.startY
+  if (!didDrag && Math.hypot(event.clientX - drag.startX, delta) < 6) return
+  didDrag = true
+  position.value = Math.max(0, Math.min(1, (drag.centerY + delta) / window.innerHeight))
+}
+
+function endDrag(event: PointerEvent) {
+  if (drag?.id !== event.pointerId) return
+  drag = null
+  if (didDrag) PlatformService.storageSet(positionKey, position.value)
+}
+
+function guardClick(event: MouseEvent) {
+  if (didDrag && event.detail > 0) {
+    event.preventDefault()
+    event.stopPropagation()
+  }
+}
+
 let accumulatedScroll = 0
 let ignoreScrollUntil = 0
 const lastScrollPositions = new WeakMap<EventTarget, number>()
@@ -105,7 +156,7 @@ function handleScroll(e: Event) {
     return
   }
 
-  if (collapsed.value || props.disabledCollapse || Date.now() < ignoreScrollUntil) {
+  if (drag || collapsed.value || props.disabledCollapse || Date.now() < ignoreScrollUntil) {
     accumulatedScroll = 0
     return
   }
@@ -174,15 +225,38 @@ onBeforeUnmount(() => {
 
 <style lang="scss" scoped>
 .mob-floating-pill-wrap {
+  --top-gap: calc(8px + env(safe-area-inset-top, 0px));
+  --bottom-gap: calc(8px + env(safe-area-inset-bottom, 0px));
+  --viewport-height: 100dvh;
+  --mj-blur: saturate(150%) blur(10px);
   position: fixed;
-  top: 50%;
-  transform: translateY(-50%);
+  top: 0;
+  transform: translateY(clamp(
+    var(--top-gap),
+    calc(var(--pill-y) * var(--viewport-height) - 50%),
+    calc(var(--viewport-height) - var(--bottom-gap) - 100%)
+  ));
   z-index: 42;
   display: flex;
   flex-direction: column;
   align-items: center;
   pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
   transition: left 180ms ease, right 180ms ease;
+
+  @supports not (height: 100dvh) {
+    --viewport-height: 100vh;
+  }
+
+  @supports (color: color-mix(in srgb, black, transparent)) {
+    --mj-mat-titlebar: color-mix(in srgb, var(--mj-mat-titlebar-opaque) 58%, transparent);
+  }
+
+  @media (prefers-contrast: more) {
+    --mj-mat-titlebar: var(--mj-mat-titlebar-opaque);
+  }
 
   &.hand-left {
     left: calc(8px + env(safe-area-inset-left, 0px));
@@ -214,36 +288,50 @@ onBeforeUnmount(() => {
 }
 
 .mob-pill-body {
-  width: 40px;
-  padding: 5px 4px;
-  gap: 3px;
+  width: 54px;
+  max-height: calc(var(--viewport-height) - var(--top-gap) - var(--bottom-gap));
+  padding: 10px 4px 6px;
+  gap: 2px;
   border-radius: 999px;
   border: 0.5px solid var(--mj-control-border);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.32), 0 0 0 0.5px rgba(0, 0, 0, 0.16);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
   display: flex;
   flex-direction: column;
   align-items: center;
   box-sizing: border-box;
-  user-select: none;
+
+  &::before {
+    content: '';
+    width: 20px;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--mj-label-3);
+    flex-shrink: 0;
+  }
 
   :deep(.mob-pill-btn) {
     position: relative;
-    width: 32px;
-    height: 32px;
+    width: 44px;
+    height: 44px;
+    min-height: 0;
     padding: 0;
     border: 0;
     border-radius: 50%;
     background: transparent;
     color: var(--mj-label);
-    font: 600 15px/1 var(--mj-font);
+    font: 600 20px/1 var(--mj-font);
     text-decoration: none;
     cursor: pointer;
-    flex-shrink: 0;
     display: inline-flex;
     flex-direction: row;
     align-items: center;
     justify-content: center;
     -webkit-tap-highlight-color: transparent;
+
+    > svg {
+      width: 20px;
+      height: 20px;
+    }
 
     &:active {
       background: var(--mj-control-pressed);
@@ -266,7 +354,7 @@ onBeforeUnmount(() => {
   }
 
   :deep(.mob-pill-sep) {
-    width: 18px;
+    width: 26px;
     height: 0.5px;
     background: var(--mj-separator);
     margin: 1px 0;
@@ -300,8 +388,8 @@ onBeforeUnmount(() => {
   }
 
   > .mob-pill-collapse-btn {
-    width: 28px;
-    height: 18px;
+    width: 40px;
+    height: 28px;
     margin-top: 1px;
     padding: 0;
     border: 0;
@@ -324,13 +412,11 @@ onBeforeUnmount(() => {
 }
 
 .mob-pill-edge-tab {
-  width: 22px;
-  height: 44px;
+  width: 30px;
+  height: 56px;
   padding: 0;
   border: 0.5px solid var(--mj-control-border);
-  background: var(--mj-mat-titlebar);
   color: var(--mj-label);
-  opacity: 0.78;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
   cursor: pointer;
   position: relative;
@@ -342,7 +428,6 @@ onBeforeUnmount(() => {
   -webkit-tap-highlight-color: transparent;
 
   &:active {
-    opacity: 1;
     background: var(--mj-control-pressed);
   }
 

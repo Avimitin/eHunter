@@ -15,7 +15,10 @@ export default {
                 return window.localStorage;
             }
         },
-        local: window.localStorage
+        // Reading localStorage can throw before the userscript even detects the site.
+        get local() {
+            return window.localStorage;
+        }
     },
     storageGet(key, defaultValue = null) {
         try {

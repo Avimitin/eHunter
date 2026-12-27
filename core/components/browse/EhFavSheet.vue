@@ -29,7 +29,9 @@
           :data-eh-favcat="folder.favcat"
           :aria-checked="selectedFavcat === folder.favcat"
           :class="['fav-folder-row', { selected: selectedFavcat === folder.favcat }]"
-          @click="selectedFavcat = folder.favcat"
+          :disabled="submitting"
+          @click="selectFolder(folder.favcat, $event)"
+          @dblclick.prevent="submitFavorite(folder.favcat)"
         >
           <span class="fav-folder-dot" :style="{ backgroundColor: folder.color }"></span>
           <span class="fav-folder-name">{{ folder.label }}</span>
@@ -128,6 +130,17 @@ const actionUrl = ref('')
 const applyFieldName = ref('submit')
 const applyValue = ref('Apply Changes')
 const hiddenFields = ref<Array<[string, string]>>([])
+let lastTap: { favcat: string; time: number } | null = null
+
+function selectFolder(favcat: string, event: MouseEvent) {
+  selectedFavcat.value = favcat
+  // Some touch browsers send two single clicks without a native dblclick.
+  if (event.detail === 1 && lastTap?.favcat === favcat && event.timeStamp - lastTap.time < 350) {
+    void submitFavorite(favcat)
+    return
+  }
+  lastTap = event.detail === 1 ? { favcat, time: event.timeStamp } : null
+}
 
 function openFallbackModal() {
   const target = props.url
@@ -286,9 +299,10 @@ async function loadPopupData() {
 }
 
 async function submitFavorite(targetFavcat: string) {
-  if (!targetFavcat) {
+  if (submitting.value || !targetFavcat) {
     return
   }
+  lastTap = null
   const chosenFolder = folders.value.find((f) => f.favcat === targetFavcat)
   const isRemoving = targetFavcat === 'favdel'
 
@@ -342,6 +356,7 @@ async function submitFavorite(targetFavcat: string) {
 watch(
   () => [props.visible, props.url] as const,
   ([vis]) => {
+    lastTap = null
     if (vis) {
       void loadPopupData()
     }
@@ -375,6 +390,7 @@ watch(
   flex-direction: column;
 
   > .fav-folder-row {
+    touch-action: manipulation;
     width: 100%;
     min-height: 38px;
     padding: 6px 10px;
